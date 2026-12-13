@@ -1,0 +1,27 @@
+.DS_Store
+
+# Python environments, caches, and packaging metadata
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+/htmlcov/
+
+# Build output and local project data
+/build/
+/dist/
+/Converted/
+*.app/
+*.dmg
+*.pkg
+/local-fixtures/
+/maintenance/
+/PROJECT_BRIEF.md
+/首版交付.md
+
+# Local configuration
+.env
+.env.*
+!.env.example

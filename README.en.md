@@ -21,7 +21,7 @@ New here? Start with the [plain-language user guide](USAGE.en.md) · [中文使�
 
 ## Quick start on macOS
 
-The current build is a 0.2.0 development version. The app targets Apple Silicon and requires macOS 15 or later. It was tested on macOS 15.7.7. Unzip the installer and drag `AO2Live.app` into Applications. The installer is delivered separately. You can also build the app from source. [Build instructions](#build-a-local-arm64-cli-package) · [Development status](DEVELOPMENT_STATUS.en.md)
+The current release is **0.2.0 Beta**. The app targets Apple Silicon and requires macOS 15 or later. It was tested on macOS 15.7.7. Download the macOS ZIP from [GitHub Releases](https://github.com/gzproduction95-a11y/AO2Live/releases/tag/v0.2.0-beta), unzip it, and drag `AO2Live.app` into Applications. This beta is locally signed and has yet to be notarized by Apple. [Build instructions](#build-a-local-arm64-cli-package) · [Development status](DEVELOPMENT_STATUS.en.md)
 
 The app opens in English by default. Use **Language → 简体中文** in the macOS menu bar to switch to Simplified Chinese. The app remembers your choice. AO2Live can generate an `.als` on a Mac without Live installed. Use Ableton Live to open, play, and edit the Set.
 

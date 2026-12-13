@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sessionconvert"
-version = "0.2.0.dev0"
+version = "0.2.0b1"
 description = "Offline AAF and OMF conversion to aligned WAV stems and Ableton Live sets"
 readme = "README.md"
 license = "GPL-3.0-only AND MIT"

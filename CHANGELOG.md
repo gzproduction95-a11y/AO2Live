@@ -2,7 +2,7 @@
 
 简体中文 · [English](CHANGELOG.en.md) · [项目首页](README.md)
 
-## AO2Live 0.2.0 开发版 · 2026-12-13
+## AO2Live 0.2.0 Beta · 2026-12-13
 
 - 项目与 macOS 应用采用 AO2Live 名称，增加应用图标。命令行入口为 `sessionconvert`。
 - 更新 macOS 转换界面。首次启动使用英文，可从菜单切换至简体中文，并记住选择。

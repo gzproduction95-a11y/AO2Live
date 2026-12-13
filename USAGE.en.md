@@ -10,7 +10,7 @@ When you open the resulting Live Set, the dialogue and ambience are still indivi
 
 ## Opening the app for the first time
 
-This macOS test build runs on Apple Silicon with macOS 15 or later. Unzip the installer and drag `AO2Live.app` into Applications. The app opens in English by default. To switch to Simplified Chinese, choose **Language → 简体中文** in the macOS menu bar. The app remembers your choice.
+This beta runs on Apple Silicon with macOS 15 or later. Download the ZIP from [GitHub Releases](https://github.com/gzproduction95-a11y/AO2Live/releases/tag/v0.2.0-beta), unzip it, and drag `AO2Live.app` into Applications. The app opens in English by default. To switch to Simplified Chinese, choose **Language → 简体中文** in the macOS menu bar. The app remembers your choice.
 
 ![AO2Live’s main window showing the project, reference, media folder, WAV Stems, and Live Project controls](docs/assets/ao2live-main-window.jpg)
 

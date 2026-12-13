@@ -10,7 +10,7 @@
 
 ## 第一次打开
 
-这个 macOS 测试版适用于 Apple Silicon Mac，系统需要 macOS 15 或更新版本。拿到安装 ZIP 后，解压，把 `AO2Live.app` 拖到「应用程序」。首次打开是英文，在 macOS 菜单栏点 **Language → 简体中文**，下次启动会记住。
+这个 macOS Beta 适用于 Apple Silicon Mac，系统需要 macOS 15 或更新版本。从 [GitHub Releases](https://github.com/gzproduction95-a11y/AO2Live/releases/tag/v0.2.0-beta) 下载 ZIP，解压后把 `AO2Live.app` 拖到「应用程序」。首次打开是英文，在 macOS 菜单栏点 **Language → 简体中文**，下次启动会记住。
 
 ![AO2Live 主界面，显示工程、参考视频、素材目录、WAV 分轨与 Live 工程选项](docs/assets/ao2live-main-window.jpg)
 

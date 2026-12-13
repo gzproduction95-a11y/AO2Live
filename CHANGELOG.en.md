@@ -2,7 +2,7 @@
 
 [简体中文](CHANGELOG.md) · English · [Project home](README.en.md)
 
-## AO2Live 0.2.0 development build · 2026-12-13
+## AO2Live 0.2.0 Beta · 2026-12-13
 
 - Adopted the AO2Live name and app icon for the project and macOS application. The CLI command is `sessionconvert`.
 - Updated the macOS conversion window. It starts in English, supports switching to Simplified Chinese from the menu, and remembers the language choice.

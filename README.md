@@ -21,7 +21,7 @@ AO2Live 适合把剪辑时间线或音频工程交接到 Live，继续做配乐�
 
 ## macOS 快速开始
 
-当前为 0.2.0 开发版。原生应用面向 Apple Silicon Mac，要求 macOS 15 或更新版本，已在 macOS 15.7.7 上验证。解开安装 ZIP，将 `AO2Live.app` 拖入「应用程序」后打开。安装包单独交付，也可从源码构建。 [构建说明](#构建本地-arm64-命令行包) · [开发状态](DEVELOPMENT_STATUS.md)
+当前为 **0.2.0 Beta**。原生应用面向 Apple Silicon Mac，要求 macOS 15 或更新版本，已在 macOS 15.7.7 上验证。从 [GitHub Releases](https://github.com/gzproduction95-a11y/AO2Live/releases/tag/v0.2.0-beta) 下载 macOS 安装 ZIP，解压后把 `AO2Live.app` 拖到「应用程序」。此 Beta 使用本地签名，尚未通过 Apple 公证。 [构建说明](#构建本地-arm64-命令行包) · [开发状态](DEVELOPMENT_STATUS.md)
 
 首次打开时界面为英文，可在 macOS 菜单栏的「Language／语言」切换到简体中文。应用会记住上一次选择。生成 `.als` 可以在未安装 Live 的 Mac 上完成。打开、播放和编辑工程需要 Ableton Live。
 

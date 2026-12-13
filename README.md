@@ -1,33 +1,42 @@
-# SessionConvert
+# AO2Live
 
-离线转换 AAF 和 OMF，输出齐头 WAV 分轨、参考视频与可编辑的 Ableton Live 工程。提供命令行和 macOS 原生界面，当前为 0.2.0 开发版。应用已在 Apple Silicon 和 macOS 15.7.7 上验证。 [项目架构](ARCHITECTURE.md) · [验收记录](TEST_REPORT.md)
+**将 AAF / OMF 转为可编辑的 Ableton Live 工程。**
 
-- 分轨模式输出等长 WAV，可按明确的帧偏移或 SMPTE 时间码合成同起点参考视频。
-- Ableton 模式生成独立 Arrangement 音频剪辑和从 1.1.1 开始的参考视频轨，素材收集到 `Samples/Imported`。本机 Live 12.4.16 已独立打开并播放原址及搬移后的测试工程，原生渲染的音画通过对照。逐项目的输出报告保留 `Partial Success`，提示仍需在 Live 核验当前工程的实际播放。
-- OMF 2 已验证 Audition 23.5 的内嵌 AIFF、外链 WAV，以及 Pro Tools、Logic Pro 和 Wabcut 的音频工程。支持独立 OMF 素材文件中的 WAV 和 AIFC。多个单声道轨共用一份交错音频时，按源文件的声道编号选取。专业工作流覆盖见 [兼容性表](COMPATIBILITY.md)。
-- 能直接使用 AAF 内嵌的逐行 DNxHD/DNxHR、OMF 2 内嵌的逐行 JPEG 和符合标准视频电平的 8 位未压缩 4:2:2 CDCI，以及 OMF 2 Picture 轨关联的独立视频。遇到隔行封装、变速或复杂合成时，可指定剪辑软件输出的参考片。 [画面测试](TEST_REPORT.md#内嵌与外链画面回归)
+AO2Live 适合把剪辑时间线或音频工程交接到 Live，继续做配乐、声音设计或混音。它在 Live 的编排视图中重建音轨和独立音频剪辑，保留剪辑的时间位置与原素材裁切。你可以打开生成的 `.als`，逐段移动、裁剪和编辑。
 
-## 安装与使用 macOS 应用
+## 主要功能
 
-在 Apple Silicon Mac 的 macOS 15 或更新版本上，解开安装 ZIP，将 `SessionConvert.app` 拖到「应用程序」，然后打开。应用安装包单独交付，也可以按仓库中的说明从源码构建。 [构建说明](#构建本地-arm64-命令行包) · [声道选项验收](TEST_REPORT.md#wav-与-live-独立声道选项)
+- **生成可搬移的 Live 工程。** 音频和参考视频会收集到工程内的 `Samples/Imported`，可以连同 `.als` 一起交接。
+- **同步参考视频。** 可用源工程中支持的画面，也可提供单独的参考片，按 SMPTE 时间码或帧偏移与音频对齐。参考视频在 Live 中有独立轨道。
+- **可选导出齐头 WAV 分轨。** 每条音轨生成一份起点相同、长度一致的 WAV，可与 Live 工程同时导出。两种输出可分别选择保留原声道或拆分左右声道。
+- **在本机离线转换。** 提供 macOS 原生界面和命令行，支持批量转换、外链素材定位及输出校验。
 
-1. 在 `SessionConvert.app` 添加或拖入 AAF、OMF，按需添加素材目录。点击「分析工程」查看轨道、媒体、时长、帧率、起始时间码及缺失素材。
-2. 可为单份工程添加参考视频，选择内嵌时间码、已知帧偏移或手动时间码同步。跨午夜时，如工程与参考片只在一个日期重叠，转换器会按该日期对齐。如提示日期不明确，改用「帧偏移」。帧偏移 `0` 表示把参考视频第一帧对齐工程起点。
-3. 选择输出目录和所需导出模式。两种模式默认同时启用。点击「开始转换」，完成后可分别打开目录、打开报告或校验输出。纯音频及 Live 模板选项在「高级设置」。
+## macOS 快速开始
+
+当前为 0.2.0 开发版。原生应用面向 Apple Silicon Mac，要求 macOS 15 或更新版本，已在 macOS 15.7.7 上验证。解开安装 ZIP，将 `AO2Live.app` 拖入「应用程序」后打开。安装包单独交付，也可从源码构建。 [构建说明](#构建本地-arm64-命令行包) · [开发状态](DEVELOPMENT_STATUS.md)
+
+首次打开时界面为英文，可在 macOS 菜单栏的「Language／语言」切换到简体中文。应用会记住上一次选择。生成 `.als` 可以在未安装 Live 的 Mac 上完成。打开、播放和编辑工程需要 Ableton Live。
+
+1. 添加或拖入 `.aaf` 或 `.omf` 文件。如果源工程引用了独立的音频文件，可以从 Finder 把一个或多个文件夹拖到「素材目录」栏。黑色虚线框出现后松手即可添加。点击「分析工程」检查音轨、时长、起始时间码和缺失素材。
+2. 如需对画面工作，为单份工程添加参考视频，并选择时间码或帧偏移同步。只有确认参考视频第一帧就是工程起点时，才将帧偏移设为 `0`。跨午夜时，工程与参考片只在一个日期重叠即可自动对齐。如提示日期不明确，改用「帧偏移」。
+3. 选择输出目录，勾选「Ableton Live 工程」，按需选择「视频和 WAV 分轨」，然后点击「开始转换」。两种导出默认同时开启。「仅导出音频」和「Live 工程模板」在「高级设置」。
+4. 在输出目录里打开 `工程名_Ableton/工程名.als`，在 Live 中检查剪辑、缺失素材和音画同步。搬移或交付时，请复制整个 `工程名_Ableton` 文件夹。
+
+## 导出设置与兼容性
 
 「WAV 分轨声道」和「Live 工程声道」可以分别设为「保留原声道」或「拆为左右单声道（L/R）」。默认保留。拆分时，WAV 的两个单声道文件分别以 `_L` 和 `_R` 结尾。Live 工程会收集相同后缀的单声道素材，创建左右两条独立音轨，保留每个剪辑的时间位置和裁切。两条轨分别设为硬左和硬右。
-
-Finder 中的 `工程名_Ableton` 是完整工程文件夹。双击里面的 `工程名.als` 打开 Live 工程。需要移动时，请带走整个文件夹，音频和参考视频都在里面的 `Samples/Imported`。
 
 参考片默认去掉原声。需要保留时，可启用「保留参考视频音频」。参考文件会保留原声，Ableton 工程中的参考视频轨默认静音，画面照常显示。需要试听原声时，在 Live 里打开参考视频轨的轨道激活开关。
 
 新版转换报告会记录分轨、参考视频以及 Ableton 工程收集素材的内容校验值。工程搬移后，可选择整个输出文件夹做「校验输出」，检查素材是否完整且内容一致。直接校验单个 ALS 会检查工程结构和相对媒体路径。旧报告仍可做结构和文件属性校验。
 
-当前 `.app` 是 Apple Silicon 本地签名测试版，自带转换运行时，界面按系统语言提供简体中文和英文。应用可在未安装 Live 的 Mac 上生成 ALS。用于编辑或播放生成工程时，需要 Ableton Live。 [阶段验收](DEVELOPMENT_STATUS.md)
+- **Live 工程。** 已在 Live 12.4.16 打开和播放测试工程，验证了工程搬移后的素材链接、剪辑编辑及音画对齐。输出报告中的「部分成功」（`Partial Success`）可能提示该工程还需在 Live 中播放核验，请查看报告中的具体原因。 [Live 验收记录](TEST_REPORT.md#live-独立打开及搬移验收)
+- **AAF 和 OMF 2。** 支持已验证的内嵌与外链音频。AAF 样本覆盖 DaVinci Resolve 的原生导出，OMF 2 样本覆盖 Audition、Pro Tools、Logic Pro 和 Wabcut。独立 OMF 素材文件中的 WAV 和 AIFC 可读取。多个单声道轨共用一份交错音频时，按源文件声道编号读取。 [兼容性与实测样本](COMPATIBILITY.md)
+- **参考画面。** 可读取 AAF 内嵌的逐行 DNxHD/DNxHR、OMF 2 内嵌的逐行 JPEG 和符合标准视频电平的 8 位未压缩 4:2:2 CDCI，以及 OMF 2 画面轨关联的独立视频。遇到隔行封装、变速或复杂合成时，可指定剪辑软件渲染的参考片。 [画面测试](TEST_REPORT.md#内嵌与外链画面回归)
 
 ## 命令行
 
-需要 Python 3.9 或更新版本、pyaaf2 1.7.1，以及 PATH 中的 `ffmpeg` 和 `ffprobe`。安装依赖时可联网，转换过程本地执行。
+当前命令为 `sessionconvert`。需要 Python 3.9 或更新版本、pyaaf2 1.7.1，以及 PATH 中的 `ffmpeg` 和 `ffprobe`。安装依赖时可联网，转换过程本地执行。
 
 ```sh
 python3 -m venv .venv
@@ -37,17 +46,24 @@ python3 -m venv .venv
 
 已有 venv 和 pyaaf2 时，可以从项目目录用 `.venv/bin/python -m sessionconvert` 代替安装命令。
 
+生成 Live 工程并同步参考视频。示例假定参考片首帧与工程起点对齐。
+
+```sh
+.venv/bin/sessionconvert convert input.aaf --export als \
+  --video reference.mov --video-offset 0 --output ./Converted
+```
+
+其他常用操作如下。
+
 ```sh
 .venv/bin/sessionconvert validate input.omf --media-root ./Media
 .venv/bin/sessionconvert relink input.aaf --media-root ./Media --relink-map relink.json
 .venv/bin/sessionconvert convert input.aaf --export stems \
   --video reference.mov --video-offset 0 --video-format mov-h264 \
   --sample-rate 48000 --bit-depth 24 --output ./Converted
-.venv/bin/sessionconvert convert input.aaf --export als --tempo 127 \
-  --video reference.mov --video-offset 0 --output ./Converted
-.venv/bin/sessionconvert convert input.omf --stems-mode post-fader --audio-only --output ./Converted
+.venv/bin/sessionconvert convert input.omf --export stems \
+  --stems-mode post-fader --audio-only --output ./Converted-OMF
 .venv/bin/sessionconvert verify './Converted/Source_Name_Stems'
-.venv/bin/python -m unittest discover -v
 ```
 
 `--video-offset 0` 表示主动确认视频第一帧对齐工程起点。其他整数表示相对工程起点的帧数。可靠的同率项目和视频时间码可自动定位，也可用 `--video-timecode` 提供参考视频首帧标签。会切掉已有素材的输出原点会报错，可用 `--origin earliest` 保留前置素材。单一、齐头、等长的参考片可用 `--keep-video-audio` 保留原声。对应的 Ableton 参考视频轨默认静音。
@@ -114,4 +130,4 @@ build/macos-build-venv/bin/python -m pip install --only-binary=:all: --require-h
 
 执行 `python -m unittest discover -v` 运行回归测试。测试生成 AAF、OMF 和参考视频样本，需在 PATH 上提供 FFmpeg 和 FFprobe。仓库配置了 GitHub Actions 运行 Python 回归。Live 播放及 macOS 应用另有本机验收记录。 [验收记录](TEST_REPORT.md)
 
-SessionConvert 自有代码采用 **GNU GPL v3（GPL-3.0-only）**。可以商用。分发二进制或修改版时，按 GPL v3 提供对应源码并保留适用的许可和版权声明。随仓库和应用提供的第三方组件适用各自的许可。 [GPL v3 全文](LICENSE) · [第三方许可证](THIRD_PARTY_LICENSES.md)
+AO2Live 自有代码采用 **GNU GPL v3（GPL-3.0-only）**。可以商用。分发二进制或修改版时，按 GPL v3 提供对应源码并保留适用的许可和版权声明。随仓库和应用提供的第三方组件适用各自的许可。 [GPL v3 全文](LICENSE) · [第三方许可证](THIRD_PARTY_LICENSES.md)

@@ -59,12 +59,12 @@ private struct CancelledJob: Decodable {
 enum Origin: String, CaseIterable {
     case project, video, earliest, custom
 
-    var title: String {
+    var title: String.LocalizationValue {
         switch self {
-        case .project: String(localized: "Project Start")
-        case .video: String(localized: "Video Start")
-        case .earliest: String(localized: "Earliest Media")
-        case .custom: String(localized: "Custom Timecode")
+        case .project: "Project Start"
+        case .video: "Video Start"
+        case .earliest: "Earliest Media"
+        case .custom: "Custom Timecode"
         }
     }
 }
@@ -72,11 +72,11 @@ enum Origin: String, CaseIterable {
 enum VideoSync: String, CaseIterable {
     case embedded, offset, timecode
 
-    var title: String {
+    var title: String.LocalizationValue {
         switch self {
-        case .embedded: String(localized: "Embedded Timecode")
-        case .offset: String(localized: "Frame Offset")
-        case .timecode: String(localized: "Reference Timecode")
+        case .embedded: "Embedded Timecode"
+        case .offset: "Frame Offset"
+        case .timecode: "Reference Timecode"
         }
     }
 }
@@ -84,12 +84,12 @@ enum VideoSync: String, CaseIterable {
 enum VideoFormat: String, CaseIterable {
     case auto, mov = "mov-h264", proxy = "mov-prores-proxy", mp4 = "mp4-h264"
 
-    var title: String {
+    var title: String.LocalizationValue {
         switch self {
-        case .auto: String(localized: "Automatic")
-        case .mov: String(localized: "MOV · H.264")
-        case .proxy: String(localized: "MOV · ProRes Proxy")
-        case .mp4: String(localized: "MP4 · H.264")
+        case .auto: "Automatic"
+        case .mov: "MOV · H.264"
+        case .proxy: "MOV · ProRes Proxy"
+        case .mp4: "MP4 · H.264"
         }
     }
 }
@@ -97,20 +97,20 @@ enum VideoFormat: String, CaseIterable {
 enum StereoChannels: String, CaseIterable {
     case preserve, split = "split-lr"
 
-    var title: String {
+    var title: String.LocalizationValue {
         switch self {
-        case .preserve: String(localized: "Preserve Original Channels")
-        case .split: String(localized: "Split Stereo to Mono (L/R)")
+        case .preserve: "Preserve Original Channels"
+        case .split: "Split Stereo to Mono (L/R)"
         }
     }
 }
 
-func displayStatus(_ status: String) -> String {
+func displayStatus(_ status: String, language: InterfaceLanguage) -> String {
     switch status {
-    case "Success", "pass": String(localized: "Success")
-    case "Partial Success": String(localized: "Partial Success")
-    case "Failed": String(localized: "Failed")
-    case "Cancelled": String(localized: "Cancelled")
+    case "Success", "pass": language.text("Success")
+    case "Partial Success": language.text("Partial Success")
+    case "Failed": language.text("Failed")
+    case "Cancelled": language.text("Cancelled")
     default: status
     }
 }
@@ -152,7 +152,7 @@ func displayStatus(_ status: String) -> String {
     private(set) var operation: Operation?
     private(set) var progress: EngineProgress?
     private(set) var diagnostics = ""
-    private(set) var message: String?
+    private(set) var message: String.LocalizationValue?
     private(set) var cancelling = false
 
     init(engine: EngineRunner = .bundled()) {
@@ -161,25 +161,25 @@ func displayStatus(_ status: String) -> String {
 
     var busy: Bool { operation != nil }
 
-    var setupIssue: String? {
-        if projects.isEmpty { return String(localized: "Add an AAF or OMF project.") }
+    var setupIssue: String.LocalizationValue? {
+        if projects.isEmpty { return "Add an AAF or OMF project." }
         if video != nil && projects.count > 1 && !audioOnly {
-            return String(localized: "One reference video requires a single project.")
+            return "One reference video requires a single project."
         }
-        if !stems && !ableton { return String(localized: "Choose at least one export mode.") }
-        if output == nil { return String(localized: "Choose an output folder.") }
+        if !stems && !ableton { return "Choose at least one export mode." }
+        if output == nil { return "Choose an output folder." }
         return nil
     }
 
-    var progressTitle: String {
-        if cancelling { return String(localized: "Cancelling…") }
+    var progressTitle: String.LocalizationValue {
+        if cancelling { return "Cancelling…" }
         switch progress?.phase {
-        case "stems": return String(localized: "Rendering WAV Stems")
-        case "picture": return String(localized: "Aligning Reference Video")
-        case "ableton": return String(localized: "Building Ableton Project")
-        case "verify": return String(localized: "Verifying Output")
-        case "finished": return String(localized: "Finished")
-        default: return operation == .verify ? String(localized: "Verifying Output") : String(localized: "Reading Project")
+        case "stems": return "Rendering WAV Stems"
+        case "picture": return "Aligning Reference Video"
+        case "ableton": return "Building Ableton Project"
+        case "verify": return "Verifying Output"
+        case "finished": return "Finished"
+        default: return operation == .verify ? "Verifying Output" : "Reading Project"
         }
     }
 
@@ -200,10 +200,17 @@ func displayStatus(_ status: String) -> String {
         return true
     }
 
-    func addRoots(_ locations: [URL]) {
-        for folder in locations.map(\.standardizedFileURL) where !roots.contains(folder) {
-            roots.append(folder)
+    @discardableResult func addRoots(_ locations: [URL]) -> Bool {
+        var accepted = false
+        for location in locations where location.isFileURL {
+            let folder = URL(fileURLWithPath: location.standardizedFileURL.path, isDirectory: true)
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory),
+                  isDirectory.boolValue else { continue }
+            accepted = true
+            if !roots.contains(folder) { roots.append(folder) }
         }
+        return accepted
     }
 
     func analyze() {
@@ -297,7 +304,7 @@ func displayStatus(_ status: String) -> String {
                 let cancelled = result.statusCode == 130 || Task.isCancelled
                 if let job = try? decoder.decode(CancelledJob.self, from: result.stdout), job.status == "Cancelled" {
                     if kind == .convert { self.conversion = job.results ?? [] }
-                    self.message = String(localized: "Cancelled")
+                    self.message = "Cancelled"
                     return
                 }
                 let decoded: [ProjectResult]
@@ -309,12 +316,12 @@ func displayStatus(_ status: String) -> String {
                     }
                 } catch {
                     if cancelled {
-                        self.message = String(localized: "Cancelled")
+                        self.message = "Cancelled"
                         return
                     }
                     let raw = String(decoding: result.stdout.prefix(4000), as: UTF8.self)
                     self.diagnostics = [self.diagnostics, raw].filter { !$0.isEmpty }.joined(separator: "\n")
-                    self.message = String(localized: "The conversion engine returned an unreadable response.")
+                    self.message = "The conversion engine returned an unreadable response."
                     return
                 }
                 switch kind {
@@ -323,11 +330,11 @@ func displayStatus(_ status: String) -> String {
                 case .verify: self.verification[inputs[0].path] = decoded.first
                 }
                 self.message = cancelled || decoded.contains(where: { $0.status == "Cancelled" })
-                    ? String(localized: "Cancelled") : String(localized: "Finished")
+                    ? "Cancelled" : "Finished"
             } catch is CancellationError {
-                self.message = String(localized: "Cancelled")
+                self.message = "Cancelled"
             } catch {
-                self.message = String(localized: "Failed")
+                self.message = "Failed"
                 self.diagnostics = error.localizedDescription
             }
         }

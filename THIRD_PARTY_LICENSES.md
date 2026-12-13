@@ -1,6 +1,6 @@
 # 第三方许可证清单
 
-SessionConvert 自有代码采用 [GNU GPL v3（GPL-3.0-only）](LICENSE)。以下第三方组件按其各自的许可提供，原版权及许可声明随发行物保留。
+AO2Live 自有代码采用 [GNU GPL v3（GPL-3.0-only）](LICENSE)。以下第三方组件按其各自的许可提供，原版权及许可声明随发行物保留。
 
 ## 原型采用的代码和工具
 

@@ -44,12 +44,17 @@ mkdir -p "$project/build"
 build=$(mktemp -d "$project/build/macos-app.XXXXXXXX")
 complete=0
 trap 'if [ "$complete" -eq 0 ]; then rm -rf -- "$build"; fi' EXIT
-app="$build/SessionConvert.app"
+app="$build/AO2Live.app"
 contents="$app/Contents"
 engine_resources="$contents/Resources/Engine"
 mkdir -p "$contents/MacOS" "$contents/Helpers" "$engine_resources"
 cp "$packaging/Info.plist" "$contents/Info.plist"
 cp -R "$resources/." "$contents/Resources/"
+iconset="$build/AppIcon.iconset"
+/usr/bin/xcrun --sdk macosx swift -module-cache-path "$build/module-cache" \
+    "$packaging/render-icon.swift" "$iconset"
+/usr/bin/iconutil -c icns "$iconset" -o "$contents/Resources/AppIcon.icns"
+rm -r -- "$iconset"
 cp -R "$helper" "$contents/Helpers/"
 cp "$engine/codec/ffmpeg" "$engine/codec/ffprobe" "$contents/Helpers/"
 cp "$engine/sessionconvert" "$engine/build-info.txt" "$engine/THIRD_PARTY_LICENSES.md" "$engine_resources/"

@@ -2,32 +2,67 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+private let appName = "AO2Live"
+
 @main
 struct SessionConvertApp: App {
     @State private var model = ConversionModel()
+    @AppStorage("interfaceLanguage") private var language = InterfaceLanguage.english
 
     var body: some Scene {
-        WindowGroup("SessionConvert") {
-            ConverterView(model: model)
-                .frame(minWidth: 660, minHeight: 520)
+        WindowGroup(appName) {
+            ConverterView(model: model, language: $language)
+                .frame(minWidth: 660, minHeight: 480)
+                .environment(\.locale, language.locale)
+                .preferredColorScheme(.light)
         }
-        .defaultSize(width: 760, height: 720)
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 806, height: 488)
+        .commands {
+            CommandMenu(language.text("Language")) {
+                Picker(language.text("Language"), selection: $language) {
+                    ForEach(InterfaceLanguage.allCases, id: \.self) { option in
+                        Text(verbatim: option.name).tag(option)
+                    }
+                }
+                .pickerStyle(.inline)
+            }
+        }
     }
 }
 
 private struct ConverterView: View {
     @Bindable var model: ConversionModel
+    @Binding var language: InterfaceLanguage
     @State private var advanced = false
 
     private static let projectTypes = ["aaf", "omf"].compactMap { UTType(filenameExtension: $0) }
+    private static let rates: [(String, String.LocalizationValue)] = [
+        ("source", "Source Rate"), ("44100", "44.1 kHz"), ("48000", "48 kHz"),
+        ("88200", "88.2 kHz"), ("96000", "96 kHz"), ("192000", "192 kHz")
+    ]
+    private static let bitDepths: [(String, String.LocalizationValue)] = [
+        ("16", "16-bit"), ("24", "24-bit"), ("float32", "32-bit float")
+    ]
 
     var body: some View {
         VStack(spacing: 0) {
+            Text(verbatim: appName)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(ConsoleTheme.title)
+                .frame(maxWidth: .infinity)
+                .frame(height: 34)
+                .background(ConsoleTheme.titleBar)
+                .contentShape(Rectangle())
+                .gesture(WindowDragGesture())
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    sources.disabled(model.busy)
+                VStack(alignment: .leading, spacing: 12) {
+                    columns { sources } right: { syncSettings }
+                        .disabled(model.busy)
                     if !model.analysis.isEmpty { analysis }
-                    exportSettings.disabled(model.busy)
+                    rule
+                    columns { stemsSettings } right: { liveSettings }
+                        .disabled(model.busy)
                     if !model.conversion.isEmpty { results }
                     if !model.diagnostics.isEmpty {
                         DisclosureGroup("Diagnostics") {
@@ -35,276 +70,276 @@ private struct ConverterView: View {
                                 .font(.system(.caption, design: .monospaced))
                                 .textSelection(.enabled)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.top, 6)
+                                .padding(.top, 5)
                         }
                     }
                 }
-                .padding(24)
-                .frame(maxWidth: 940)
-                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 17)
+                .padding(.vertical, 12)
             }
-            Divider()
+            rule
             footer
-                .padding(.horizontal, 24)
-                .padding(.vertical, 14)
+                .padding(.horizontal, 17)
+                .padding(.vertical, 11)
         }
+        .ignoresSafeArea(edges: .top)
+        .background(ConsoleTheme.panel)
+        .foregroundStyle(ConsoleTheme.ink)
+        .font(.system(size: 13))
+        .tint(ConsoleTheme.cyan)
+        .buttonStyle(ConsoleButtonStyle())
+        .toggleStyle(ConsoleToggleStyle())
+    }
+
+    private var rule: some View { ConsoleTheme.rule.frame(height: 1) }
+
+    private func columns<L: View, R: View>(@ViewBuilder left: () -> L,
+                                           @ViewBuilder right: () -> R) -> some View {
+        HStack(alignment: .top, spacing: 16) {
+            left().frame(maxWidth: .infinity, alignment: .topLeading)
+            ConsoleTheme.rule.frame(width: 1)
+            right().frame(maxWidth: .infinity, alignment: .topLeading)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func heading<H: View>(@ViewBuilder _ content: () -> H) -> some View {
+        HStack(spacing: 9) {
+            content().font(.system(size: 14, weight: .semibold))
+            rule
+        }
+        .frame(minHeight: 23)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private func row<C: View>(_ title: LocalizedStringKey, width: CGFloat = 101,
+                              @ViewBuilder control: () -> C) -> some View {
+        HStack(spacing: 8) {
+            Text(title).frame(width: width, alignment: .leading)
+            control().frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(minHeight: 24)
+    }
+
+    private func picker<Value: Hashable>(
+        _ title: LocalizedStringKey, selection: Binding<Value>, choices: [Value],
+        label: @escaping (Value) -> String.LocalizationValue,
+        isAvailable: @escaping (Value) -> Bool = { _ in true }
+    ) -> some View {
+        ConsolePicker(title: title, selection: selection, choices: choices,
+                      label: { language.text(label($0)) }, isAvailable: isAvailable)
     }
 
     private var sources: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Sources").font(.title3.weight(.semibold))
-            HStack(alignment: .top, spacing: 12) {
-                DropBox(title: "AAF / OMF Projects", prompt: "Drop AAF or OMF files here", actionTitle: "Add Projects…",
-                        icon: "doc.on.doc", files: model.projects, select: chooseProjects,
-                        remove: { file in model.projects.removeAll { $0 == file } }, drop: model.addProjects)
-                DropBox(title: "Reference Video", prompt: "Drop a reference video here", actionTitle: "Choose Video…",
-                        icon: "film", files: model.video.map { [$0] } ?? [], select: chooseVideo,
-                        remove: { _ in model.video = nil }, drop: model.setVideo)
+        VStack(alignment: .leading, spacing: 6) {
+            heading { Text("Sources") }
+            row("Project") {
+                ConsoleFileControl(files: model.projects, action: "Add Projects…",
+                                   emptyTitle: language.text("Add Projects…"),
+                                   select: chooseProjects, remove: { file in model.projects.removeAll { $0 == file } },
+                                   drop: model.addProjects)
             }
-            HStack {
-                Text("Media Folders").font(.headline)
-                Spacer()
-                Button("Add Media Folder…", systemImage: "folder.badge.plus") {
-                    model.addRoots(selectFiles(folders: true, multiple: true))
+            row("Reference") {
+                ConsoleFileControl(files: model.video.map { [$0] } ?? [], action: "Choose Video…",
+                                   emptyTitle: language.text("Choose Video…"),
+                                   select: chooseVideo, remove: { _ in model.video = nil }, drop: model.setVideo)
+            }
+            row("Media Folder") {
+                ConsoleFileControl(files: model.roots, action: "Add Media Folder…",
+                                   emptyTitle: language.text("Add Media Folder…"),
+                                   select: { model.addRoots(selectFiles(folders: true, multiple: true)) },
+                                   remove: { file in model.roots.removeAll { $0 == file } },
+                                   drop: model.addRoots)
+            }
+            Button("Analyze", action: model.analyze)
+                .padding(.leading, 109)
+                .disabled(model.projects.isEmpty)
+        }
+    }
+
+    private var syncSettings: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            heading { Text("Sync") }
+            if model.video != nil && !model.audioOnly {
+                row("Sync Mode", width: 85) {
+                    picker("Video Sync", selection: $model.sync, choices: VideoSync.allCases, label: { $0.title })
+                }
+                switch model.sync {
+                case .embedded:
+                    EmptyView()
+                case .offset:
+                    row("Offset", width: 85) {
+                        ConsoleField(title: "Frame Offset", text: $model.frameOffset, unit: "Frames")
+                    }
+                case .timecode:
+                    row("Timecode", width: 85) {
+                        ConsoleField(title: "Reference Timecode", text: $model.videoTimecode)
+                    }
+                }
+            } else {
+                row("Time Origin", width: 85) { originPicker }
+                if model.origin == .custom {
+                    row("Timecode", width: 85) {
+                        ConsoleField(title: "Custom Timecode", text: $model.originTimecode)
+                    }
                 }
             }
-            ForEach(model.roots, id: \.self) { url in
-                FileRow(url: url) { model.roots.removeAll { $0 == url } }
+            if model.analysis.count == 1, let result = model.analysis.first, let timeline = result.timeline {
+                HStack(spacing: 16) {
+                    Text(verbatim: timeline.timecodeLabel ?? language.text("Unavailable"))
+                        .accessibilityLabel(Text("Start Timecode"))
+                    Text(verbatim: frameRateLabel(result.referenceVideo?.frameRate ?? timeline.frameRate))
+                        .accessibilityLabel(Text("Video Frame Rate"))
+                }
+                .monospacedDigit()
+                .textSelection(.enabled)
+                .frame(minHeight: 24, alignment: .leading)
             }
         }
+    }
+
+    private var originPicker: some View {
+        picker("Time Origin", selection: $model.origin, choices: Origin.allCases, label: { $0.title },
+               isAvailable: { $0 != .video || !model.audioOnly })
+    }
+
+    private var stemsSettings: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            heading {
+                Toggle("WAV Stems", isOn: $model.stems)
+                    .help("Video + WAV Stems")
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                row("Sample Rate") {
+                    picker("Sample Rate", selection: $model.sampleRate, choices: Self.rates.map(\.0), label: { rate in
+                        Self.rates.first { $0.0 == rate }?.1 ?? "Source Rate"
+                    })
+                }
+                row("Bit Depth") {
+                    picker("Bit Depth", selection: $model.bitDepth, choices: Self.bitDepths.map(\.0), label: { depth in
+                        Self.bitDepths.first { $0.0 == depth }?.1 ?? "24-bit"
+                    })
+                }
+                row("Channels") { channelPicker("WAV Stem Channels", selection: $model.stemsChannels) }
+            }
+            .disabled(!model.stems)
+        }
+    }
+
+    private var liveSettings: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            heading { Toggle("Live Project", isOn: $model.ableton) }
+            VStack(alignment: .leading, spacing: 6) {
+                row("Tempo") { ConsoleField(title: "Ableton Tempo (BPM)", text: $model.tempo, unit: "BPM") }
+                Spacer(minLength: 0).frame(height: 24)
+                row("Channels") { channelPicker("Live Project Channels", selection: $model.abletonChannels) }
+            }
+            .disabled(!model.ableton)
+        }
+    }
+
+    private func channelPicker(_ title: LocalizedStringKey, selection: Binding<StereoChannels>) -> some View {
+        picker(title, selection: selection, choices: StereoChannels.allCases, label: { $0.title })
+    }
+
+    private var advancedSettings: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            heading { Text("Advanced") }
+            Toggle("Audio Only", isOn: $model.audioOnly)
+                .onChange(of: model.audioOnly) { _, value in
+                    if value && model.origin == .video { model.origin = .project }
+                }
+            Toggle("Keep Reference Audio", isOn: $model.referenceAudio).disabled(model.audioOnly)
+            if model.video != nil && !model.audioOnly {
+                row("Time Origin") { originPicker }
+                if model.origin == .custom {
+                    row("Timecode") { ConsoleField(title: "Custom Timecode", text: $model.originTimecode) }
+                }
+            }
+            if !model.audioOnly {
+                row("Video Format") {
+                    picker("Video Format", selection: $model.format, choices: VideoFormat.allCases, label: { $0.title })
+                }
+            }
+            if model.stems {
+                row("Fader Mode") {
+                    picker("Fader Mode", selection: $model.postFader, choices: [false, true],
+                           label: { $0 ? "Post-Fader" : "Pre-Fader" })
+                }
+            }
+            if model.ableton {
+                row("Live Template") {
+                    ConsoleFileControl(files: model.alsTemplate.map { [$0] } ?? [], action: "Choose Template…",
+                                       emptyTitle: language.text("Choose Template…"),
+                                       select: {
+                                           if let file = selectFiles(types: Self.types("als")).first {
+                                               model.alsTemplate = file
+                                           }
+                                       }, remove: { _ in model.alsTemplate = nil })
+                }
+            }
+            row("Relink Map") {
+                ConsoleFileControl(files: model.relinkMap.map { [$0] } ?? [], action: "Choose Relink Map…",
+                                   emptyTitle: language.text("Choose Relink Map…"),
+                                   select: {
+                                       if let file = selectFiles(types: [.json]).first { model.relinkMap = file }
+                                   }, remove: { _ in model.relinkMap = nil })
+            }
+        }
+        .padding(13)
+        .frame(width: 410)
+        .background(ConsoleTheme.panel)
     }
 
     private var analysis: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Analysis").font(.title3.weight(.semibold))
+        VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(model.analysis.enumerated()), id: \.offset) { _, item in
-                GroupBox {
-                    VStack(alignment: .leading, spacing: 8) {
-                        if let timeline = item.timeline {
-                            HStack(alignment: .top) {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    let filename = item.input.map { URL(fileURLWithPath: $0).lastPathComponent }
-                                    Text(verbatim: filename ?? timeline.name).font(.headline)
-                                    let format = [timeline.format, timeline.version].compactMap { $0 }.joined(separator: " ")
-                                    Text(verbatim: timeline.name == filename ? format : "\(timeline.name) · \(format)")
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                StatusText(status: item.status)
-                            }
-                            HStack(alignment: .top, spacing: 17) {
-                                metric("Tracks", timeline.tracks.count.formatted())
-                                metric("Media Files", timeline.sources.count.formatted())
-                                metric("Duration", durationLabel(timeline.duration))
-                                metric("Video Frame Rate", frameRateLabel(item.referenceVideo?.frameRate ?? timeline.frameRate))
-                                metric("Start Timecode", timeline.timecodeLabel ?? String(localized: "Unavailable"))
-                            }
-                            mediaProblems(timeline.unresolved)
-                            warnings(timeline.warnings)
-                        } else {
-                            HStack {
-                                if let input = item.input { Text(verbatim: URL(fileURLWithPath: input).lastPathComponent) }
-                                Spacer()
-                                StatusText(status: item.status)
-                            }
+                rule
+                if let timeline = item.timeline {
+                    HStack(spacing: 10) {
+                        if model.analysis.count > 1 {
+                            Text(verbatim: item.input.map { URL(fileURLWithPath: $0).lastPathComponent } ?? timeline.name)
+                                .fontWeight(.medium).lineLimit(1)
                         }
-                        if let error = item.error ?? item.referenceVideoError {
-                            Text(verbatim: error).foregroundStyle(.red).textSelection(.enabled)
+                        Text("Tracks: \(timeline.tracks.count)")
+                        Text("Media Files: \(timeline.sources.count)")
+                        Text("Duration: \(durationLabel(timeline.duration))")
+                        Text("Unresolved: \(timeline.unresolved.count)")
+                            .foregroundStyle(timeline.unresolved.isEmpty ? ConsoleTheme.ink : ConsoleTheme.warning)
+                        if model.analysis.count > 1 {
+                            Text(verbatim: timeline.timecodeLabel ?? language.text("Unavailable"))
+                            Text(verbatim: frameRateLabel(item.referenceVideo?.frameRate ?? timeline.frameRate))
                         }
+                        Spacer(minLength: 0)
+                        if item.status != "Success" { StatusText(status: item.status, language: language) }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
-        }
-    }
-
-    private var exportSettings: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Output").font(.title3.weight(.semibold))
-            GroupBox {
-                VStack(alignment: .leading, spacing: 12) {
+                    .font(.system(size: 12))
+                    .monospacedDigit()
+                    mediaProblems(timeline.unresolved)
+                    warnings(timeline.warnings)
+                } else {
                     HStack {
-                        Label("Output Folder", systemImage: "folder")
-                        if let folder = model.output {
-                            Text(verbatim: folder.path).lineLimit(1).truncationMode(.middle)
-                                .foregroundStyle(.secondary).help(folder.path)
-                        }
+                        if let input = item.input { Text(verbatim: URL(fileURLWithPath: input).lastPathComponent) }
                         Spacer()
-                        Button("Choose Folder…") {
-                            if let folder = selectFiles(folders: true, createFolders: true).first {
-                                model.output = folder
-                            }
-                        }
-                    }
-                    HStack(spacing: 20) {
-                        Toggle("Video + WAV Stems", isOn: $model.stems)
-                        Toggle("Ableton Live Project", isOn: $model.ableton)
-                    }
-                    Divider()
-                    Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 9) {
-                        GridRow {
-                            Text("Time Origin")
-                            Picker("Time Origin", selection: $model.origin) {
-                                ForEach(Origin.allCases, id: \.self) { origin in
-                                    Text(verbatim: origin.title).tag(origin)
-                                        .disabled(origin == .video && model.audioOnly)
-                                }
-                            }
-                            .labelsHidden()
-                            if model.origin == .custom {
-                                TextField("Custom Timecode", text: $model.originTimecode, prompt: Text(verbatim: "01:00:00:00"))
-                                    .labelsHidden().frame(maxWidth: 145)
-                            }
-                        }
-                        if model.video != nil && !model.audioOnly {
-                            GridRow {
-                                Text("Video Sync")
-                                Picker("Video Sync", selection: $model.sync) {
-                                    ForEach(VideoSync.allCases, id: \.self) { sync in
-                                        Text(verbatim: sync.title).tag(sync)
-                                    }
-                                }
-                                .labelsHidden()
-                                switch model.sync {
-                                case .embedded: EmptyView()
-                                case .offset:
-                                    TextField("Frame Offset", text: $model.frameOffset)
-                                        .labelsHidden().frame(maxWidth: 95)
-                                case .timecode:
-                                    TextField("Reference Timecode", text: $model.videoTimecode, prompt: Text(verbatim: "01:00:00:00"))
-                                        .labelsHidden().frame(maxWidth: 145)
-                                }
-                            }
-                        }
-                        if !model.audioOnly {
-                            GridRow {
-                                Text("Video Format")
-                                Picker("Video Format", selection: $model.format) {
-                                    ForEach(VideoFormat.allCases, id: \.self) { option in
-                                        Text(verbatim: option.title).tag(option)
-                                    }
-                                }
-                                .labelsHidden()
-                            }
-                        }
-                        if model.stems {
-                            GridRow {
-                                Text("WAV Stem Channels")
-                                Picker("WAV Stem Channels", selection: $model.stemsChannels) {
-                                    ForEach(StereoChannels.allCases, id: \.self) { option in
-                                        Text(verbatim: option.title).tag(option)
-                                    }
-                                }
-                                .labelsHidden()
-                            }
-                            GridRow {
-                                Text("Sample Rate")
-                                Picker("Sample Rate", selection: $model.sampleRate) {
-                                    Text("Source Rate").tag("source")
-                                    ForEach(["44100", "48000", "88200", "96000", "192000"], id: \.self) { rate in
-                                        Text(verbatim: "\(rate) Hz").tag(rate)
-                                    }
-                                }
-                                .labelsHidden()
-                            }
-                            GridRow {
-                                Text("Bit Depth")
-                                Picker("Bit Depth", selection: $model.bitDepth) {
-                                    Text(verbatim: "16-bit").tag("16")
-                                    Text(verbatim: "24-bit").tag("24")
-                                    Text(verbatim: "32-bit float").tag("float32")
-                                }
-                                .labelsHidden()
-                            }
-                        }
-                        if model.ableton {
-                            GridRow {
-                                Text("Live Project Channels")
-                                Picker("Live Project Channels", selection: $model.abletonChannels) {
-                                    ForEach(StereoChannels.allCases, id: \.self) { option in
-                                        Text(verbatim: option.title).tag(option)
-                                    }
-                                }
-                                .labelsHidden()
-                            }
-                            GridRow {
-                                Text("Ableton Tempo (BPM)")
-                                TextField("Ableton Tempo (BPM)", text: $model.tempo)
-                                    .labelsHidden().frame(maxWidth: 95)
-                            }
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                    DisclosureGroup("Advanced", isExpanded: $advanced) {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Toggle("Audio Only", isOn: $model.audioOnly)
-                                .onChange(of: model.audioOnly) { _, value in
-                                    if value && model.origin == .video { model.origin = .project }
-                                }
-                            Toggle("Keep Reference Audio", isOn: $model.referenceAudio)
-                                .disabled(model.audioOnly)
-                            if model.stems {
-                                Picker("Fader Mode", selection: $model.postFader) {
-                                    Text("Pre-Fader").tag(false)
-                                    Text("Post-Fader").tag(true)
-                                }
-                                .frame(maxWidth: 260)
-                            }
-                            if model.ableton {
-                                attachment("Live Template", "Choose Template…", file: model.alsTemplate,
-                                           choose: { model.alsTemplate = selectFiles(types: Self.types("als")).first ?? model.alsTemplate },
-                                           remove: { model.alsTemplate = nil })
-                            }
-                            attachment("Relink Map", "Choose Relink Map…", file: model.relinkMap,
-                                       choose: { model.relinkMap = selectFiles(types: [.json]).first ?? model.relinkMap },
-                                       remove: { model.relinkMap = nil })
-                        }
-                        .padding(.top, 9)
+                        StatusText(status: item.status, language: language)
                     }
                 }
-                .padding(4)
-            }
-        }
-    }
-
-    private var results: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Conversion Results").font(.title3.weight(.semibold))
-            ForEach(Array(model.conversion.enumerated()), id: \.offset) { _, item in
-                GroupBox {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            if let input = item.input {
-                                Text(verbatim: URL(fileURLWithPath: input).lastPathComponent).font(.headline)
-                            }
-                            Spacer()
-                            StatusText(status: item.status)
-                        }
-                        if let error = item.error {
-                            Text(verbatim: error).foregroundStyle(.red).textSelection(.enabled)
-                        }
-                        mediaProblems(item.unresolved ?? [])
-                        warnings(item.warnings ?? [])
-                        if let exports = item.exports {
-                            if let stem = exports["stems"] { exportRow("Video + WAV Stems", result: stem) }
-                            if let als = exports["als"] { exportRow("Ableton Live Project", result: als) }
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let error = item.error ?? item.referenceVideoError {
+                    Text(verbatim: error).foregroundStyle(ConsoleTheme.error).textSelection(.enabled)
                 }
             }
         }
     }
 
     private var footer: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 7) {
             if model.busy {
+                let title = language.text(model.progressTitle)
                 HStack(spacing: 8) {
-                    Text(verbatim: model.progressTitle).font(.callout.weight(.medium))
+                    Text(verbatim: title).fontWeight(.medium)
                     if let progress = model.progress {
                         Text(verbatim: URL(fileURLWithPath: progress.input).lastPathComponent)
-                            .foregroundStyle(.secondary).lineLimit(1)
+                            .foregroundStyle(ConsoleTheme.secondary).lineLimit(1)
                     }
                     Spacer()
                     if let progress = model.progress, progress.total > 0 {
@@ -313,29 +348,75 @@ private struct ConverterView: View {
                 }
                 if let progress = model.progress, progress.total > 0 {
                     ProgressView(value: Double(progress.done), total: Double(progress.total))
-                        .accessibilityLabel(model.progressTitle)
+                        .accessibilityLabel(title)
                 } else {
-                    ProgressView().progressViewStyle(.linear).accessibilityLabel(model.progressTitle)
+                    ProgressView().progressViewStyle(.linear).accessibilityLabel(title)
                 }
+            } else if let message = model.message ?? model.setupIssue {
+                Text(verbatim: language.text(message))
+                    .font(.system(size: 12)).foregroundStyle(ConsoleTheme.secondary).lineLimit(2)
             }
-            HStack {
-                Text(verbatim: model.message ?? model.setupIssue ?? String(localized: "Ready"))
-                    .font(.callout).foregroundStyle(.secondary)
-                    .lineLimit(2)
-                Spacer()
-                if let output = model.output {
-                    Button("Open Output Folder", systemImage: "folder") { NSWorkspace.shared.open(output) }
-                        .disabled(model.busy)
+            HStack(spacing: 14) {
+                Text("Destination")
+                ConsoleFileControl(files: model.output.map { [$0] } ?? [], action: "Choose Folder…",
+                                   emptyTitle: language.text("Choose Folder…"),
+                                   select: {
+                                       if let folder = selectFiles(folders: true, createFolders: true).first {
+                                           model.output = folder
+                                       }
+                                   }, remove: { _ in model.output = nil },
+                                   extraAction: { if let output = model.output { NSWorkspace.shared.open(output) } },
+                                   showsPath: true)
+                    .disabled(model.busy)
+                Button {
+                    advanced.toggle()
+                } label: {
+                    Label("Advanced", systemImage: "triangle.fill")
+                        .imageScale(.small)
+                        .labelStyle(DisclosureLabelStyle(expanded: advanced))
                 }
-                Button("Analyze", action: model.analyze).disabled(model.busy || model.projects.isEmpty)
+                .buttonStyle(.plain)
+                .disabled(model.busy)
+                .accessibilityValue(language.text(advanced ? "Expanded" : "Collapsed"))
+                .popover(isPresented: $advanced, arrowEdge: .top) { advancedSettings }
                 if model.busy {
-                    Button("Cancel", action: model.cancel).disabled(model.cancelling)
+                    Button(action: model.cancel) {
+                        Text("Cancel").frame(minWidth: 82)
+                    }
+                    .disabled(model.cancelling)
                 } else {
-                    Button("Convert", action: model.convert)
-                        .buttonStyle(.borderedProminent)
+                    Button(action: model.convert) { Text("Convert").frame(minWidth: 82) }
+                        .buttonStyle(ConsoleButtonStyle(primary: true))
                         .keyboardShortcut(.defaultAction)
                         .disabled(model.setupIssue != nil)
                 }
+            }
+        }
+    }
+
+    private var results: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            heading { Text("Conversion Results") }
+            ForEach(Array(model.conversion.enumerated()), id: \.offset) { _, item in
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        if let input = item.input {
+                            Text(verbatim: URL(fileURLWithPath: input).lastPathComponent).font(.headline)
+                        }
+                        Spacer()
+                        StatusText(status: item.status, language: language)
+                    }
+                    if let error = item.error {
+                        Text(verbatim: error).foregroundStyle(ConsoleTheme.error).textSelection(.enabled)
+                    }
+                    mediaProblems(item.unresolved ?? [])
+                    warnings(item.warnings ?? [])
+                    if let exports = item.exports {
+                        if let stem = exports["stems"] { exportRow("Video + WAV Stems", result: stem) }
+                        if let als = exports["als"] { exportRow("Ableton Live Project", result: als) }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -344,7 +425,7 @@ private struct ConverterView: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 8) {
                 Text(title).font(.headline)
-                StatusText(status: result.status)
+                StatusText(status: result.status, language: language)
                 Spacer()
                 if let path = result.directory {
                     let folder = URL(fileURLWithPath: path, isDirectory: true)
@@ -356,12 +437,12 @@ private struct ConverterView: View {
             if let path = result.directory, let verification = model.verification[path] {
                 HStack {
                     Text("Verification")
-                    StatusText(status: verification.status)
+                    StatusText(status: verification.status, language: language)
                     if let error = verification.error { Text(verbatim: error).textSelection(.enabled) }
                 }
                 .font(.callout)
             }
-            if let error = result.error { Text(verbatim: error).foregroundStyle(.red).textSelection(.enabled) }
+            if let error = result.error { Text(verbatim: error).foregroundStyle(ConsoleTheme.error).textSelection(.enabled) }
             warnings(result.warnings ?? [])
         }
     }
@@ -372,7 +453,7 @@ private struct ConverterView: View {
                 Image(systemName: "exclamationmark.triangle")
             }
             .font(.callout)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(ConsoleTheme.secondary)
         }
     }
 
@@ -382,10 +463,10 @@ private struct ConverterView: View {
                 ForEach(Array(issues.enumerated()), id: \.offset) { _, issue in
                     VStack(alignment: .leading, spacing: 3) {
                         Text(verbatim: issue.locator).textSelection(.enabled)
-                        Text(verbatim: issue.error ?? issue.status).foregroundStyle(.secondary)
+                        Text(verbatim: issue.error ?? issue.status).foregroundStyle(ConsoleTheme.secondary)
                         if let count = issue.shotCount, let position = issue.firstPosition {
                             Text("Affected shots: \(count) · First position: \(position) s")
-                                .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                                .font(.caption).foregroundStyle(ConsoleTheme.secondary).textSelection(.enabled)
                         }
                         ForEach(issue.candidates ?? [], id: \.self) { path in
                             Text(verbatim: path).font(.caption).textSelection(.enabled)
@@ -395,26 +476,7 @@ private struct ConverterView: View {
                     .padding(.vertical, 3)
                 }
             }
-            .foregroundStyle(.orange)
-        }
-    }
-
-    private func metric(_ label: LocalizedStringKey, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label).foregroundStyle(.secondary)
-            Text(verbatim: value).monospacedDigit()
-        }
-        .font(.callout)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func attachment(_ title: LocalizedStringKey, _ action: LocalizedStringKey, file: URL?,
-                            choose: @escaping () -> Void, remove: @escaping () -> Void) -> some View {
-        HStack(spacing: 8) {
-            Text(title)
-            if let file { FileRow(url: file, remove: remove) }
-            Spacer()
-            Button(action, action: choose)
+            .foregroundStyle(ConsoleTheme.warning)
         }
     }
 
@@ -436,13 +498,13 @@ private struct ConverterView: View {
 
     private func durationLabel(_ value: String) -> String {
         guard let seconds = rational(value), seconds.isFinite, seconds >= 0 else { return value }
-        return seconds.formatted(.number.precision(.fractionLength(0...3))) + " s"
+        return seconds.formatted(.number.precision(.fractionLength(0...3)).locale(language.locale)) + " s"
     }
 
     private func frameRateLabel(_ value: String?) -> String {
-        guard let value else { return String(localized: "Unavailable") }
+        guard let value else { return language.text("Unavailable") }
         guard let fps = rational(value) else { return value }
-        return fps.formatted(.number.precision(.fractionLength(0...3))) + " fps"
+        return fps.formatted(.number.precision(.fractionLength(0...3)).locale(language.locale)) + " fps"
     }
 
     private func rational(_ value: String) -> Double? {
@@ -456,60 +518,23 @@ private struct ConverterView: View {
 
 private struct StatusText: View {
     let status: String
+    let language: InterfaceLanguage
 
     var body: some View {
-        Text(verbatim: displayStatus(status))
-            .font(.callout.weight(.medium))
-            .foregroundStyle(status == "Failed" ? Color.red : status == "Partial Success" ? .orange : .secondary)
+        Text(verbatim: displayStatus(status, language: language))
+            .fontWeight(.medium)
+            .foregroundStyle(status == "Failed" ? ConsoleTheme.error :
+                             status == "Partial Success" ? ConsoleTheme.warning : ConsoleTheme.secondary)
     }
 }
 
-private struct FileRow: View {
-    let url: URL
-    let remove: () -> Void
+private struct DisclosureLabelStyle: LabelStyle {
+    let expanded: Bool
 
-    var body: some View {
+    func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 6) {
-            Text(verbatim: url.lastPathComponent)
-                .lineLimit(1).truncationMode(.middle).help(url.path)
-            Button("Remove", systemImage: "xmark.circle.fill", action: remove)
-                .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
+            configuration.icon.rotationEffect(.degrees(expanded ? 180 : 90))
+            configuration.title
         }
-        .font(.callout)
-    }
-}
-
-private struct DropBox: View {
-    let title: LocalizedStringKey
-    let prompt: LocalizedStringKey
-    let actionTitle: LocalizedStringKey
-    let icon: String
-    let files: [URL]
-    let select: () -> Void
-    let remove: (URL) -> Void
-    let drop: ([URL]) -> Bool
-    @State private var targeted = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label(title, systemImage: icon).font(.headline)
-            if files.isEmpty {
-                Text(prompt).font(.callout).foregroundStyle(.secondary)
-            } else {
-                ForEach(files, id: \.self) { file in FileRow(url: file) { remove(file) } }
-            }
-            Button(actionTitle, action: select).padding(.top, 3)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, minHeight: 95, alignment: .topLeading)
-        .background(targeted ? Color.accentColor.opacity(0.11) : Color.secondary.opacity(0.04),
-                    in: RoundedRectangle(cornerRadius: 8))
-        .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(targeted ? Color.accentColor : Color.secondary.opacity(0.40),
-                              style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                .allowsHitTesting(false)
-        }
-        .dropDestination(for: URL.self) { items, _ in drop(items) } isTargeted: { targeted = $0 }
     }
 }

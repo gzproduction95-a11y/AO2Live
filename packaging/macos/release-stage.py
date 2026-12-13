@@ -135,16 +135,17 @@ cd ffmpeg-{FFMPEG}
 make -j 6 ffmpeg ffprobe
 ```
 
-FFmpeg 库静态链接进各自的命令行程序。SessionConvert 通过子进程运行这两个独立程序。
+FFmpeg 库静态链接进各自的命令行程序。应用通过子进程运行这两个独立程序。
 对应源代码可以离线解包并重建。编译器、SDK 或签名变化可能改变二进制哈希。
 """
 
 
 def transfer_notes(app, bundle, components):
+    name = bundle["CFBundleDisplayName"]
     dependency_lines = "\n".join(
         f"| {c['name']} {c['version']} | {c['license']} | `{c['notice']}` |" for c in components
     )
-    return f"""# SessionConvert 本地发行准备材料
+    return f"""# {name} 本地发行准备材料
 
 此目录对应 `{app.name}`，版本 {bundle['CFBundleShortVersionString']}，适用 ARM64 和 macOS {bundle['LSMinimumSystemVersion']} 或更新版本。
 `manifest.json` 记录已核对应用每个文件的 SHA-256 或符号链接目标。生成过程只读取应用。
@@ -161,7 +162,7 @@ Python 来自 Homebrew 的 CPython {COMPONENTS[0][1]}。冻结引擎使用 PyIns
 
 转交审核时可以将 `ffmpeg/` 整目录与相应二进制一起提供，支持离线获取对应源码。若经授权通过下载页发放，也可以在同一发放位置提供这份对应源码和构建说明，并在下载页标明来源。 [FFmpeg 分发清单](https://ffmpeg.org/legal.html)
 
-分发采用 GPL v3 的 SessionConvert 安装包时，按许可提供与该构建对应的完整源码和构建脚本。 [GPL v3 全文](https://www.gnu.org/licenses/gpl-3.0.html)
+分发采用 GPL v3 的 {name} 安装包时，按许可提供与该构建对应的完整源码和构建脚本。 [GPL v3 全文](https://www.gnu.org/licenses/gpl-3.0.html)
 
 本地应用使用 ad hoc 签名。正式发行仍需确定签名团队和最终包标识，检查嵌套 Mach-O 布局，按由内向外的顺序以 Developer ID 签名并验证 Hardened Runtime 与可信时间戳。完成公证及装订后，应在干净的 macOS 环境验证首次启动。签名会改变代码文件的哈希，最终发行清单需要重新生成。 [Apple 公证说明](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution) · [Apple 应用包布局](https://developer.apple.com/documentation/bundleresources/placing-content-in-a-bundle)
 """
@@ -194,9 +195,9 @@ def stage(app, archive, build, brew_opt):
         license_text = app_license.read_bytes()
         if license_text != (PROJECT / "LICENSE").read_bytes():
             raise ValueError("The application license differs from the project license")
-        notice = "licenses/SessionConvert-GPL-3.0.txt"
+        notice = "licenses/Application-GPL-3.0.txt"
         licenses[notice] = license_text
-        components.insert(0, {"name": "SessionConvert", "version": bundle["CFBundleShortVersionString"],
+        components.insert(0, {"name": bundle["CFBundleDisplayName"], "version": bundle["CFBundleShortVersionString"],
                               "license": "GPL-3.0-only", "notice": notice})
 
     stage_root = PROJECT / "build"

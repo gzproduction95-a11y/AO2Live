@@ -1,5 +1,7 @@
 # 第三方许可证清单
 
+SessionConvert 自有代码采用 [GNU GPL v3（GPL-3.0-only）](LICENSE)。以下第三方组件按其各自的许可提供，原版权及许可声明随发行物保留。
+
 ## 原型采用的代码和工具
 
 | 项目 | 用法和许可 | 依据 |
@@ -28,4 +30,4 @@
 | PRONOM 研究归档 OMF 样本 | 公开识别样本用于本机测试 Pro Tools 和 Logic Pro OMF。本项目保留固定下载位置及验证脚本，样本音频和工程未纳入发行物。 | [归档样本目录](https://github.com/thorsted/PRONOM_Research/tree/8b3e3e4e23910e869193b767515eef0afce2055b/Submissions/Open%20Media%20Framework%20Interchange/Samples) |
 | Ableton Live | 本机安装包里的原生 ALS 供离线结构观察。其二进制、工厂工程、工厂素材不随原型分发。 | [Live 12 视频操作手册](https://www.ableton.com/en/live-manual/12/working-with-video/) |
 
-LibAAF 及其他外部工程夹具保存在研发临时区。将其纳入可分发测试包前需为每个夹具与附属媒体单独确认来源和授权。原型没有为项目新代码选择发布许可证。
+LibAAF 及其他外部工程夹具保存在研发临时区。将其纳入可分发测试包前需为每个夹具与附属媒体单独确认来源和授权。

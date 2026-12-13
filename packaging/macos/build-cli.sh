@@ -40,7 +40,7 @@ runtime="$build/dist/sessionconvert-engine"
 mkdir "$runtime/codec"
 cp "$media_tools/ffmpeg" "$media_tools/ffprobe" "$runtime/codec/"
 cp -R "$project/licenses" "$runtime/licenses"
-cp "$project/THIRD_PARTY_LICENSES.md" "$runtime/"
+cp "$project/LICENSE" "$project/THIRD_PARTY_LICENSES.md" "$runtime/"
 cp "$project/packaging/macos/launch-cli.sh" "$runtime/sessionconvert"
 chmod +x "$runtime/sessionconvert"
 {

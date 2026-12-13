@@ -114,4 +114,4 @@ build/macos-build-venv/bin/python -m pip install --only-binary=:all: --require-h
 
 执行 `python -m unittest discover -v` 运行回归测试。测试生成 AAF、OMF 和参考视频样本，需在 PATH 上提供 FFmpeg 和 FFprobe。仓库配置了 GitHub Actions 运行 Python 回归。Live 播放及 macOS 应用另有本机验收记录。 [验收记录](TEST_REPORT.md)
 
-项目自有代码的发布许可待确定。随仓库提供的第三方组件适用各自的许可。 [第三方许可证](THIRD_PARTY_LICENSES.md)
+SessionConvert 自有代码采用 **GNU GPL v3（GPL-3.0-only）**。可以商用。分发二进制或修改版时，按 GPL v3 提供对应源码并保留适用的许可和版权声明。随仓库和应用提供的第三方组件适用各自的许可。 [GPL v3 全文](LICENSE) · [第三方许可证](THIRD_PARTY_LICENSES.md)

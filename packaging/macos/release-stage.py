@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage third-party release materials for the local ARM64 build without modifying it."""
+"""Stage release materials for the local ARM64 build without modifying it."""
 
 import argparse
 import hashlib
@@ -161,6 +161,8 @@ Python 来自 Homebrew 的 CPython {COMPONENTS[0][1]}。冻结引擎使用 PyIns
 
 转交审核时可以将 `ffmpeg/` 整目录与相应二进制一起提供，支持离线获取对应源码。若经授权通过下载页发放，也可以在同一发放位置提供这份对应源码和构建说明，并在下载页标明来源。 [FFmpeg 分发清单](https://ffmpeg.org/legal.html)
 
+分发采用 GPL v3 的 SessionConvert 安装包时，按许可提供与该构建对应的完整源码和构建脚本。 [GPL v3 全文](https://www.gnu.org/licenses/gpl-3.0.html)
+
 本地应用使用 ad hoc 签名。正式发行仍需确定签名团队和最终包标识，检查嵌套 Mach-O 布局，按由内向外的顺序以 Developer ID 签名并验证 Hardened Runtime 与可信时间戳。完成公证及装订后，应在干净的 macOS 环境验证首次启动。签名会改变代码文件的哈希，最终发行清单需要重新生成。 [Apple 公证说明](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution) · [Apple 应用包布局](https://developer.apple.com/documentation/bundleresources/placing-content-in-a-bundle)
 """
 
@@ -186,6 +188,16 @@ def stage(app, archive, build, brew_opt):
     hashes, configure, ffmpeg_license, source_files = check_ffmpeg(engine, archive, build)
     for name in ("OmaAudio-MIT.txt", "pyaaf2-MIT.txt"):
         licenses[f"licenses/{name}"] = (engine / "licenses" / name).read_bytes()
+    components = list(native)
+    app_license = engine / "LICENSE"
+    if app_license.is_file():
+        license_text = app_license.read_bytes()
+        if license_text != (PROJECT / "LICENSE").read_bytes():
+            raise ValueError("The application license differs from the project license")
+        notice = "licenses/SessionConvert-GPL-3.0.txt"
+        licenses[notice] = license_text
+        components.insert(0, {"name": "SessionConvert", "version": bundle["CFBundleShortVersionString"],
+                              "license": "GPL-3.0-only", "notice": notice})
 
     stage_root = PROJECT / "build"
     stage_root.mkdir(exist_ok=True)
@@ -201,7 +213,7 @@ def stage(app, archive, build, brew_opt):
         if sha256(copied_source) != FFMPEG_SOURCE_SHA256:
             raise ValueError("Staged FFmpeg source archive hash differs")
         (output / "ffmpeg/BUILD.md").write_text(build_notes(configure, hashes, source_files), encoding="utf-8")
-        (output / "README.md").write_text(transfer_notes(app, bundle, native), encoding="utf-8")
+        (output / "README.md").write_text(transfer_notes(app, bundle, components), encoding="utf-8")
         metadata = {
             "app": app.name,
             "bundle_id": bundle["CFBundleIdentifier"],

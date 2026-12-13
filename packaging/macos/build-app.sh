@@ -53,6 +53,7 @@ cp -R "$resources/." "$contents/Resources/"
 cp -R "$helper" "$contents/Helpers/"
 cp "$engine/codec/ffmpeg" "$engine/codec/ffprobe" "$contents/Helpers/"
 cp "$engine/sessionconvert" "$engine/build-info.txt" "$engine/THIRD_PARTY_LICENSES.md" "$engine_resources/"
+cp "$project/LICENSE" "$engine_resources/"
 cp -R "$engine/licenses" "$engine_resources/"
 # The launcher and codec paths are also used by the standalone CLI package.
 ln -s ../../Helpers "$engine_resources/codec"

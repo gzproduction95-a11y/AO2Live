@@ -1,5 +1,7 @@
 # 转换器架构
 
+简体中文 · [English](ARCHITECTURE.en.md) · [项目首页](README.md)
+
 `SwiftUI 或命令行 → 同一 CLI 引擎 → AAF / OMF 读取器 → 统一时间线 → WAV / 参考视频渲染或 ALS 写入 → 校验 → 发布输出`
 
 ## macOS 应用

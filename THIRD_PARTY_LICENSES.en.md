@@ -1,0 +1,35 @@
+# Third-party license notices
+
+[简体中文](THIRD_PARTY_LICENSES.md) · English · [Project home](README.en.md)
+
+AO2Live’s own code uses the [GNU GPL v3 (GPL-3.0-only)](LICENSE). The components below are used under their respective licenses. Distributions retain the original copyright and license notices.
+
+## Code and tools used in the prototype
+
+| Project | Use and license | References |
+| --- | --- | --- |
+| OmaAudio `v0.2.0-beta.1`, `61d7aad6e2c4b057a73139b75dcdef774821fd83` | MIT, Copyright (c) 2026 Gavin Nugent. AO2Live modifies two Python readers and retains the original copyright and MIT text. The OmaAudio editor and its other third-party components were outside the prototype’s scope. | [Upstream LICENSE](https://github.com/28allday/omaaudio/blob/61d7aad6e2c4b057a73139b75dcdef774821fd83/LICENSE) · [Local license](licenses/OmaAudio-MIT.txt) · [Upstream third-party notices](https://github.com/28allday/omaaudio/blob/61d7aad6e2c4b057a73139b75dcdef774821fd83/docs/third-party-notices.md) |
+| pyaaf2 `1.7.1` | MIT, Copyright (c) 2017 Mark Reid. The AAF reader imports the Python package. This version has no other Python runtime package dependencies. Distributions keep its original copyright and MIT text. | [Upstream LICENSE](https://github.com/markreidvfx/pyaaf2/blob/08dcc3dfe823ea5781db1cb657d9c2606557fcdc/LICENSE) · [PyPI 1.7.1](https://pypi.org/project/pyaaf2/1.7.1/) · [Local license](licenses/pyaaf2-MIT.txt) |
+| FFmpeg and FFprobe | The prototype calls local standalone executables. The upstream default build is LGPL-2.1-or-later, and optional code and third-party libraries can change the license of a particular build. The local FFmpeg 6.0 build uses `--enable-gpl`, `--enable-version3`, `--enable-nonfree`, and `--enable-libx264`. Upstream states that builds using `--enable-nonfree` are unredistributable. | [FFmpeg LICENSE.md](https://github.com/FFmpeg/FFmpeg/blob/master/LICENSE.md) · [Upstream distribution checklist](https://www.ffmpeg.org/legal.html) |
+
+Review the actual configuration, codecs, and dependencies before packaging FFmpeg. When distributing an LGPL build, handle the copyright, licenses, corresponding source, and any applicable replacement or relinking requirements for that version and distribution method. GPL builds also require compliance with GPL terms for the distributed work and its corresponding source. Review the distribution and patent conditions for the H.264 codecs and platforms in each target market. The Python package relies on external FFmpeg and FFprobe. The local ARM64 CLI test package bundles a designated build of both executables.
+
+The standalone test used FFmpeg 9.1 sources from the official website. The test build disabled GPL, nonfree, version3, and network support and was configured as LGPL 2.1 or later. The system supplies H.264 encoding via VideoToolbox. [Build configuration and verification](TEST_REPORT.en.md#videotoolbox-h264-on-apple-silicon) · [Official FFmpeg sources](https://ffmpeg.org/download.html)
+
+The local ARM64 CLI package uses PyInstaller 6.22.3 and CPython 3.12.16. PyInstaller documents a license exception for generated applications. CPython uses the PSF License 2, and included third-party components have separate terms. Before external distribution, verify the license files for the components in the actual build, including OpenSSL, XZ, and libmpdec, plus the FFmpeg license and corresponding source. [PyInstaller license](https://pyinstaller.org/en/stable/license.html) · [Python licenses](https://docs.python.org/3.12/license.html)
+
+## Research references
+
+| Project | License and use | References |
+| --- | --- | --- |
+| LibAAF | The root license is GPL v2. Reviewed C files allow GPL v2 or later. Used for real AAF fixtures and comparison. The library and code were outside the implementation scope. | [LICENSE](https://github.com/agfline/LibAAF/blob/7925dff4026be06b4edfacdfe458887c2d6503ca/LICENSE) · [Source notice](https://github.com/agfline/LibAAF/blob/7925dff4026be06b4edfacdfe458887c2d6503ca/src/AAFIface/ProTools.c) · [Fixtures](https://github.com/agfline/LibAAF/tree/7925dff4026be06b4edfacdfe458887c2d6503ca/test/aaf) |
+| reAAF | GPLv3+. The REAPER extension depends on LibAAF, the REAPER SDK, and WDL. Consulted to compare AAF behavior. | [LICENSE](https://github.com/smandrap/reAAF/blob/main/LICENSE) · [Dependencies](https://github.com/smandrap/reAAF#dependencies) |
+| Ardour | The root license notice specifies GPL v2 or later. Its AAF importer and session code depend on Ardour’s build and session model. | [COPYING](https://github.com/Ardour/ardour/blob/master/COPYING) · [AAF library](https://github.com/Ardour/ardour/tree/master/libs/aaf) |
+| Omfoo | David Miller’s custom license permits commercial use. Derivatives have attribution, modification-marking, notice retention, original interface IID reuse, and trademark conditions. The implementation uses Windows COM. | [LICENSE.md](https://github.com/OmfooGuy/Omfoo/blob/main/LICENSE.md) · [COM interface notes](https://github.com/OmfooGuy/Omfoo) |
+| DawVert | The root LICENSE is GPL v3. The Ableton exporter source states GPL-3.0-or-later. Consulted mainly for the Live 11 write path and event layout. | [LICENSE](https://github.com/DawVert/DawVert/blob/main/LICENSE) · [Ableton exporter](https://github.com/DawVert/DawVert/blob/main/plugins/output/ableton.py) |
+| dawproject_to_als | The root listing had no license file, the GitHub `LICENSE` path returned 404, and project metadata did not declare a license. The public implementation was consulted for gzip/XML, Arrangement clips, and project-relative media references. | [Repository](https://github.com/blablack/dawproject_to_als) · [Project metadata](https://github.com/blablack/dawproject_to_als/blob/main/pyproject.toml) · [Writer](https://github.com/blablack/dawproject_to_als/blob/main/dawproject_to_als.py#L429-L442) |
+| Wabcut | The root license is GPL v3. One public OMF fixture was used for local compatibility testing. The distribution excludes its code and fixture. | [LICENSE](https://github.com/sorsama/wabcut/blob/main/LICENSE) · [OMF fixture](https://github.com/sorsama/wabcut/blob/main/tests/interchange/fixtures/export/audiopost.omf) |
+| PRONOM research archive OMF samples | Public identification samples were used to test Pro Tools and Logic Pro OMF locally. AO2Live keeps pinned download locations and test scripts. The distribution excludes the sample projects and audio. | [Archive collection](https://github.com/thorsted/PRONOM_Research/tree/8b3e3e4e23910e869193b767515eef0afce2055b/Submissions/Open%20Media%20Framework%20Interchange/Samples) |
+| Ableton Live | Native ALS files from a local installation were inspected offline. The distribution excludes Ableton binaries, factory Sets, and factory media. | [Live 12 video manual](https://www.ableton.com/en/live-manual/12/working-with-video/) |
+
+LibAAF and the other external fixtures are kept in a temporary research area. Confirm the provenance and permissions of each fixture and its accompanying media before including them in a redistributable test package.

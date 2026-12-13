@@ -1,5 +1,7 @@
 # 变更记录
 
+简体中文 · [English](CHANGELOG.en.md) · [项目首页](README.md)
+
 ## AO2Live 0.2.0 开发版 · 2026-12-13
 
 - 项目与 macOS 应用采用 AO2Live 名称，增加应用图标。命令行入口为 `sessionconvert`。

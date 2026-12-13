@@ -1,8 +1,16 @@
 # AO2Live
 
+简体中文 · [English](README.en.md)
+
+<img src="docs/assets/ao2live-icon.png" alt="AO2Live 应用图标" width="88">
+
 **将 AAF / OMF 转为可编辑的 Ableton Live 工程。**
 
 AO2Live 适合把剪辑时间线或音频工程交接到 Live，继续做配乐、声音设计或混音。它在 Live 的编排视图中重建音轨和独立音频剪辑，保留剪辑的时间位置与原素材裁切。你可以打开生成的 `.als`，逐段移动、裁剪和编辑。
+
+第一次用可以看 [通俗使用指南](USAGE.md) · [English guide](USAGE.en.md)。
+
+![AO2Live 的 macOS 主界面](docs/assets/ao2live-main-window.jpg)
 
 ## 主要功能
 
@@ -19,7 +27,7 @@ AO2Live 适合把剪辑时间线或音频工程交接到 Live，继续做配乐�
 
 1. 添加或拖入 `.aaf` 或 `.omf` 文件。如果源工程引用了独立的音频文件，可以从 Finder 把一个或多个文件夹拖到「素材目录」栏。黑色虚线框出现后松手即可添加。点击「分析工程」检查音轨、时长、起始时间码和缺失素材。
 2. 如需对画面工作，为单份工程添加参考视频，并选择时间码或帧偏移同步。只有确认参考视频第一帧就是工程起点时，才将帧偏移设为 `0`。跨午夜时，工程与参考片只在一个日期重叠即可自动对齐。如提示日期不明确，改用「帧偏移」。
-3. 选择输出目录，勾选「Ableton Live 工程」，按需选择「视频和 WAV 分轨」，然后点击「开始转换」。两种导出默认同时开启。「仅导出音频」和「Live 工程模板」在「高级设置」。
+3. 选择输出目录，勾选「Live 工程」，按需选择「WAV 分轨」，然后点击「开始转换」。两种导出默认同时开启。「仅导出音频」和「Live 工程模板」在「高级设置」。
 4. 在输出目录里打开 `工程名_Ableton/工程名.als`，在 Live 中检查剪辑、缺失素材和音画同步。搬移或交付时，请复制整个 `工程名_Ableton` 文件夹。
 
 ## 导出设置与兼容性
@@ -124,7 +132,17 @@ build/macos-build-venv/bin/python -m pip install --only-binary=:all: --require-h
 
 本地发行材料可用 `packaging/macos/release-stage.py` 生成。脚本按当前 `.app` 核对组件和哈希，收集与 FFmpeg 二进制匹配的源码及许可文本。正式直签和公证需要 Apple Developer ID Application。 [构建与发行状态](DEVELOPMENT_STATUS.md) · [Apple Developer ID 证书说明](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/)
 
-[架构](ARCHITECTURE.md) · [开发状态](DEVELOPMENT_STATUS.md) · [第三方许可证](THIRD_PARTY_LICENSES.md) · [变更记录](CHANGELOG.md)
+## 项目文档
+
+| 文档 | 简体中文 | English |
+| --- | --- | --- |
+| 使用指南 | [使用指南](USAGE.md) | [User guide](USAGE.en.md) |
+| 架构 | [架构](ARCHITECTURE.md) | [Architecture](ARCHITECTURE.en.md) |
+| 兼容性 | [兼容性](COMPATIBILITY.md) | [Compatibility](COMPATIBILITY.en.md) |
+| 开发状态 | [开发状态](DEVELOPMENT_STATUS.md) | [Development status](DEVELOPMENT_STATUS.en.md) |
+| 测试报告 | [测试报告](TEST_REPORT.md) | [Test report](TEST_REPORT.en.md) |
+| 第三方许可证 | [许可清单](THIRD_PARTY_LICENSES.md) | [Third-party notices](THIRD_PARTY_LICENSES.en.md) |
+| 变更记录 | [变更记录](CHANGELOG.md) | [Changelog](CHANGELOG.en.md) |
 
 ## 测试与许可
 

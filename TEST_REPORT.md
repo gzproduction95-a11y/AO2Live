@@ -1,5 +1,7 @@
 # 转换原型验证记录
 
+简体中文 · [English](TEST_REPORT.en.md) · [项目首页](README.md)
+
 这份报告汇总自动化回归和实际 DAW 核验。可复跑的测试随仓库提供，原始 DAW 工程、媒体、安装包与逐次验收记录保存在本机研发档案。
 
 验证日期为 2026-12-12 至 12-13。本机为 Apple Silicon ARM64、macOS 15.7.7、Python 3.12.16、pyaaf2 1.7.1。音视频工具测试覆盖本机 FFmpeg 6.0 和单独编译的 ARM64 FFmpeg 9.1。Live 安装及 LivePilot 返回版本为 12.4.16。早期实机测试使用当时未保存的测试工程，独立打开、搬移和播放后续使用测试副本。
@@ -63,7 +65,7 @@ PATH="/path/to/ffmpeg-9.1:/usr/bin:/bin" .venv/bin/python -m tests.qualification
 | `ProTools9-Sample02.omf` | Digidesign DigiTranslator 1.0，小端，29.97 NDF。2 条单声道轨，每条 66,216 个采样，共 4 个独立剪辑。 |
 | `LogicPro-omfv2.OMF` | Logic Pro 8.0.0 1437，大端，25 fps。1 条音轨、1 个剪辑。源头裁去精确的 88,200 个采样，输出 382,751 个采样。 |
 
-下载固定版本的两份 OMF 到同一测试目录后，可用 `.venv/bin/python -m tests.qualification_pronom /path/to/fixtures` 复验。脚本先核对样本 SHA-256。本机的结果保存在。
+下载固定版本的两份 OMF 到同一测试目录后，可用 `.venv/bin/python -m tests.qualification_pronom /path/to/fixtures` 复验。脚本先核对样本 SHA-256。本机验收结果见研发档案。
 
 ### ARM64 SwiftUI 应用
 

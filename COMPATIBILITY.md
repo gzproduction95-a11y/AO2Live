@@ -1,5 +1,7 @@
 # 兼容性与 Phase 0 调研
 
+简体中文 · [English](COMPATIBILITY.en.md) · [项目首页](README.md)
+
 调研日期为 2026-12-12。本机为 Apple Silicon ARM64、macOS 15.7.7。Live 12.4.16 已验收测试工程独立打开、播放、搬移及浮动视频窗口跳转。实际移动和裁切剪辑及任务书目标版本 12.4.6 仍待复验。
 
 ## OmaAudio 源码和移植边界

@@ -27,10 +27,31 @@ def ffmpeg(*args):
     return command(["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-xerror", "-n", *map(str, args)])
 
 
-def probe(path):
+def probe(path, *, cache=None):
+    if cache is not None and path in cache:
+        return cache[path]
     result = command(["ffprobe", "-v", "error", "-protocol_whitelist", "file",
                       "-show_streams", "-show_format", "-of", "json", str(path)])
-    return json.loads(result.stdout)
+    data = json.loads(result.stdout)
+    if cache is not None:
+        cache[path] = data
+    return data
+
+
+def audio_stream(data, ordinal=0):
+    """Select the same zero-based audio ordinal as FFmpeg's 0:a:<ordinal>."""
+    for index, stream in enumerate(item for item in data.get("streams", ()) if item.get("codec_type") == "audio"):
+        if index == ordinal:
+            return stream
+    return None
+
+
+def stream_start(stream):
+    if stream.get("start_pts") not in (None, "N/A") and stream.get("time_base"):
+        return int(stream["start_pts"]) * Time(stream["time_base"])
+    if stream.get("start_time") not in (None, "N/A"):
+        return Time(stream["start_time"])
+    return None
 
 
 def duration(stream):
@@ -57,6 +78,7 @@ class Relinker:
         self.recursive = recursive
         self.index = None
         self.unresolved = {}
+        self.probes = {}
         self.audio_formats = {}
 
     def _build_index(self):
@@ -71,30 +93,33 @@ class Relinker:
                 for name in files:
                     self.index.setdefault(name_key(name), []).append(Path(directory) / name)
 
-    def _matches_audio(self, candidate, expected):
-        if candidate not in self.audio_formats:
+    def _audio_format(self, candidate, ordinal):
+        key = candidate, ordinal
+        if key not in self.audio_formats:
             try:
-                stream = next((item for item in probe(candidate).get("streams", ())
-                               if item["codec_type"] == "audio"), {})
+                stream = audio_stream(probe(candidate, cache=self.probes), ordinal) or {}
                 rate = int(stream.get("sample_rate") or 0)
                 count = None
                 codec = stream.get("codec_name", "")
-                if rate and (codec.startswith("pcm_") or codec == "flac"):
-                    length = duration(stream)
-                    if length is not None and (length * rate).denominator == 1:
-                        count = int(length * rate)
-                self.audio_formats[candidate] = {
+                length = duration(stream)
+                start = stream_start(stream)
+                if (rate and length is not None and (codec.startswith("pcm_") or codec == "flac")
+                        and (length * rate).denominator == 1):
+                    count = int(length * rate)
+                self.audio_formats[key] = {
                     "channels": int(stream.get("channels") or 0),
                     "sample_rate": rate,
                     "bit_depth": int(stream.get("bits_per_raw_sample") or stream.get("bits_per_sample") or 0),
                     "sample_frames": count,
+                    "start": str(start) if start is not None else None,
+                    "duration": str(length) if length is not None else None,
                 }
-            except (ConversionError, KeyError, ValueError, TypeError):
-                self.audio_formats[candidate] = {}
-        actual = self.audio_formats[candidate]
-        return all(not actual.get(key) or actual[key] == value for key, value in expected.items())
+            except (ConversionError, KeyError, ValueError, TypeError, ZeroDivisionError):
+                self.audio_formats[key] = {}
+        return self.audio_formats[key]
 
-    def resolve(self, locators, fallback, kind="audio", expected=None):
+    def resolve(self, locators, fallback, kind="audio", expected=None, *, audio_stream=None):
+        explicit = kind == "audio" and audio_stream is not None
         paths = []
         names = set()
         for raw in locators:
@@ -108,12 +133,15 @@ class Relinker:
                     or (uri.scheme == "file" and uri.netloc in ("", "localhost"))):
                 paths.append(location)
         label = locators[0] if locators else fallback
+        direct = set()
         if label in self.overrides:
             override = self.overrides[label]
             if not override.is_file():
                 raise ConversionError(f"Relink override does not exist: {override}")
-            return override
-        direct = set()
+            if not explicit:
+                return override
+            direct.add(override)
+            paths.clear()
         for raw in paths:
             candidate = Path(raw)
             if candidate.is_absolute():
@@ -124,7 +152,7 @@ class Relinker:
                     target = root / candidate
                     if target.is_file():
                         direct.add(target.resolve())
-        if len(direct) == 1:
+        if len(direct) == 1 and not explicit:
             return direct.pop()
         if not direct:
             if self.index is None:
@@ -132,23 +160,35 @@ class Relinker:
             names = names or {name_key(Path(fallback).name)}
             direct = {candidate.resolve() for name in names for candidate in self.index.get(name, ())
                       if candidate.is_file()}
-        if direct and expected and kind == "audio":
-            possible = {candidate for candidate in direct if self._matches_audio(candidate, expected)}
+        issue_key = (kind, label, audio_stream) if explicit else (kind, label)
+        issue = {"kind": kind, "locator": label, "candidates": sorted(map(str, direct))}
+        if explicit:
+            issue["audio_stream"] = audio_stream
+        if direct and kind == "audio" and (expected or explicit):
+            expected = {key: str(Time(value)) if key in ("start", "duration") else value
+                        for key, value in (expected or {}).items()}
+            formats = {candidate: self._audio_format(candidate, audio_stream or 0) for candidate in direct}
+            if explicit:
+                possible = {candidate for candidate, actual in formats.items()
+                            if actual.get("sample_rate") and actual.get("channels")
+                            and all(actual.get(key) == value for key, value in expected.items())}
+            else:
+                possible = {candidate for candidate, actual in formats.items()
+                            if all(not actual.get(key) or actual[key] == value for key, value in expected.items())}
             if len(possible) == 1:
                 candidate = possible.pop()
-                if len(direct) == 1 or all(self.audio_formats[candidate].get(key) == value
-                                           for key, value in expected.items()):
+                if explicit or len(direct) == 1 or all(formats[candidate].get(key) == value
+                                                       for key, value in expected.items()):
                     return candidate
             elif not possible:
-                self.unresolved[kind, label] = {
-                    "kind": kind, "locator": label, "status": "mismatched",
-                    "error": "Same-name audio does not match the format or sample count declared by the source.",
-                    "candidates": sorted(map(str, direct)), "expected": expected,
-                    "candidate_formats": {str(candidate): self.audio_formats[candidate] for candidate in sorted(direct)},
+                self.unresolved[issue_key] = {
+                    **issue, "status": "mismatched", "expected": expected,
+                    "error": ("The requested audio stream is absent or does not match the declared format or timing."
+                              if explicit else "Same-name audio does not match the format or sample count declared by the source."),
+                    "candidate_formats": {str(candidate): formats[candidate] for candidate in sorted(direct)},
                 }
                 return None
         elif len(direct) == 1:
             return direct.pop()
-        self.unresolved[kind, label] = {"kind": kind, "locator": label, "status": "ambiguous" if direct else "missing",
-                                  "candidates": sorted(map(str, direct))}
+        self.unresolved[issue_key] = {**issue, "status": "ambiguous" if direct else "missing"}
         return None

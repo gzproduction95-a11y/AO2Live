@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 
 from .audio import DecodedSources, gain_points, render_clip_gain, sample_automation, stereo_balance
 from .als_template import make_template
-from .media import ConversionError, duration, ffmpeg, probe, safe_name
+from .media import ConversionError, audio_stream, duration, ffmpeg, probe, safe_name
 from .timeline import Clip, Time, ZERO, automation_points, automation_value, ticks
 from .video import picture
 
@@ -101,11 +101,11 @@ def get_template(template):
     return root, deepcopy(audio_track), deepcopy(donor)
 
 
-def stream_metadata(path):
-    data = probe(path)
-    stream = next((s for s in data["streams"] if s["codec_type"] == "audio"), None)
+def stream_metadata(path, ordinal=0, *, probes=None):
+    data = probe(path, cache=probes)
+    stream = audio_stream(data, ordinal)
     if stream is None:
-        raise ConversionError(f"No audio in ALS media: {path.name}")
+        raise ConversionError(f"Audio stream {ordinal + 1} is absent from ALS media: {path.name}.")
     return stream, data["format"]["format_name"].split(",")
 
 
@@ -121,17 +121,16 @@ def sample_info(stream):
     return rate, ticks(length, rate)
 
 
-def collect_media(timeline, source, project, cache, input_streams, *, stereo_side=None):
+def collect_media(timeline, source, project, cache, input_probes, *, stereo_side=None):
     parts = tuple(timeline.sources[item] for item in source.channel_sources) or (source,)
     if len(parts) > 2 or any(part.path is None or part.channel_sources for part in parts):
         raise ConversionError(f"Unsupported media layout for ALS: {source.name}.")
-    key = stereo_side, tuple((part.path, part.channel) for part in parts)
+    stream_keys = tuple((part.path, part.audio_stream) for part in parts)
+    extraction = [part.channel for part in parts]
+    key = stereo_side, tuple(zip(stream_keys, extraction))
     if key in cache:
         return cache[key]
-    for part in parts:
-        if part.path not in input_streams:
-            input_streams[part.path] = stream_metadata(part.path)
-    streams = [input_streams[part.path] for part in parts]
+    streams = [stream_metadata(path, ordinal, probes=input_probes) for path, ordinal in stream_keys]
     first, formats = streams[0]
     try:
         rates = [int(stream["sample_rate"]) for stream, _ in streams]
@@ -140,20 +139,19 @@ def collect_media(timeline, source, project, cache, input_streams, *, stereo_sid
         raise ConversionError(f"Unknown source layout for ALS: {source.name}.") from exc
     if len(set(rates)) != 1:
         raise ConversionError(f"Combined source channels have different rates: {source.name}.")
-    extraction = [part.channel for part in parts]
     for channel, channels in zip(extraction, counts):
         if channel >= channels or (channel < 0 and channels != 1 and len(parts) == 2):
             raise ConversionError(f"Invalid source channel selection: {source.name}.")
 
     direct = (len(parts) == 1 and (extraction[0] < 0 or counts[0] == 1))
-    if len(parts) == 2 and parts[0].path == parts[1].path and counts[0] == 2 and extraction == [0, 1]:
+    if len(parts) == 2 and stream_keys[0] == stream_keys[1] and counts[0] == 2 and extraction == [0, 1]:
         parts, extraction, direct = parts[:1], [-1], True
     if direct:
-        key = stereo_side, ((parts[0].path, -1),)
+        key = stereo_side, ((stream_keys[0], -1),)
         if key in cache:
             return cache[key]
     suffix = next((kind for kind in ("wav", "aiff", "flac") if kind in formats), None)
-    unchanged = direct and suffix and first["codec_name"] in (
+    unchanged = direct and not parts[0].audio_stream and suffix and first["codec_name"] in (
         "pcm_u8", "pcm_s16le", "pcm_s24le", "pcm_s32le", "pcm_f32le",
         "pcm_s8", "pcm_s16be", "pcm_s24be", "pcm_s32be", "pcm_f32be", "flac",
     )
@@ -173,7 +171,9 @@ def collect_media(timeline, source, project, cache, input_streams, *, stereo_sid
         for index, (part, selected) in enumerate(zip(parts, extraction)):
             inputs += ["-protocol_whitelist", "file", "-i", part.path]
             if len(parts) == 2 or selected >= 0:
-                filters.append(f"[{index}:a:0]pan=mono|c0=c{max(selected, 0)}[ch{index}]")
+                # Joined channels share the same sample zero as stem rendering.
+                reset = ",asetpts=PTS-STARTPTS" if len(parts) == 2 else ""
+                filters.append(f"[{index}:a:{part.audio_stream}]pan=mono|c0=c{max(selected, 0)}{reset}[ch{index}]")
         if len(parts) == 2:
             filters.append("[ch0][ch1]join=inputs=2:channel_layout=stereo:map=0.0-FL|1.0-FR[out]")
             mapping = "[out]"
@@ -182,7 +182,7 @@ def collect_media(timeline, source, project, cache, input_streams, *, stereo_sid
         else:
             if counts[0] not in (1, 2):
                 raise ConversionError(f"ALS source has more than two channels: {source.name}.")
-            mapping = "0:a:0"
+            mapping = f"0:a:{parts[0].audio_stream}"
         args = ["-filter_complex", ";".join(filters)] if filters else []
         codec = "pcm_f32le"
         if len(parts) == 1 and extraction[0] >= 0:
@@ -501,7 +501,7 @@ def _write_als(timeline, origin, tempo, output, scratch, template, reference_vid
     tracks = required(live, "Tracks")
     tracks.clear()
     ids = count(int(field(live, "NextPointeeId")))
-    cache, input_streams = {}, {}
+    cache, input_probes = {}, {}
     (output / IMPORTED).mkdir(parents=True)
     (output / "Ableton Project Info").mkdir()
     warnings = ["Opening and playing the complete ALS in Live requires a separate check."]
@@ -582,11 +582,11 @@ def _write_als(timeline, origin, tempo, output, scratch, template, reference_vid
                     selected = source if channel is None else channel_source(timeline, source, channel)
                     if side:
                         selected = replace(selected, name=source.name)
-                    media = collect_media(timeline, selected, output, cache, input_streams, stereo_side=side)
+                    media = collect_media(timeline, selected, output, cache, input_probes, stereo_side=side)
                     adjusted, clip_media, rendered = preserve_clip_gain(
                         clip, media, clip.id in overlap, output, scratch, decoded, edits, baked_automation
                     )
-                    clip_name = source.name
+                    clip_name = clip.name or source.name
                     if side:
                         clip_name = f"{clip_name}_{side}"
                         adjusted = replace(adjusted, gain=adjusted.gain * balance)

@@ -36,7 +36,7 @@ private struct ConverterView: View {
     @Binding var language: InterfaceLanguage
     @State private var advanced = false
 
-    private static let projectTypes = ["aaf", "omf"].compactMap { UTType(filenameExtension: $0) }
+    private static let projectTypes = ConversionModel.projectExtensions.compactMap { UTType(filenameExtension: $0) }
     private static let rates: [(String, String.LocalizationValue)] = [
         ("source", "Source Rate"), ("44100", "44.1 kHz"), ("48000", "48 kHz"),
         ("88200", "88.2 kHz"), ("96000", "96 kHz"), ("192000", "192 kHz")
@@ -139,6 +139,11 @@ private struct ConverterView: View {
                                    select: chooseProjects, remove: { file in model.projects.removeAll { $0 == file } },
                                    drop: model.addProjects)
             }
+            ForEach(model.projects, id: \.self) { project in
+                if let choices = model.fcpxChoices[project.path], !choices.isEmpty {
+                    timelinePicker(project, choices: choices)
+                }
+            }
             row("Reference") {
                 ConsoleFileControl(files: model.video.map { [$0] } ?? [], action: "Choose Video…",
                                    emptyTitle: language.text("Choose Video…"),
@@ -155,6 +160,36 @@ private struct ConverterView: View {
                 .padding(.leading, 109)
                 .disabled(model.projects.isEmpty)
         }
+    }
+
+    private func timelinePicker(_ project: URL, choices: [FCPXMLProject]) -> some View {
+        row("Timeline") {
+            let selected = model.fcpxSelection[project.path]
+            let current = choices.first { $0.id == selected }
+            ConsoleMenu(value: current.map { timelineLabel($0, choices: choices) } ??
+                        language.text("Choose a Timeline")) {
+                ForEach(choices) { choice in
+                    Toggle(isOn: Binding(
+                        get: { selected == choice.id },
+                        set: { _ in model.selectTimeline(choice.id, for: project) }
+                    )) {
+                        Text(verbatim: timelineLabel(choice, choices: choices))
+                    }
+                }
+            }
+            .accessibilityLabel(Text("Timeline"))
+            .accessibilityHint(project.lastPathComponent)
+        }
+    }
+
+    private func timelineLabel(_ project: FCPXMLProject, choices: [FCPXMLProject]) -> String {
+        var pieces = [project.event, project.name, project.duration.map(durationLabel)].compactMap { $0 }
+        if choices.filter({ $0.name == project.name && $0.event == project.event &&
+            $0.duration == project.duration }).count > 1,
+           let index = choices.firstIndex(where: { $0.id == project.id }) {
+            pieces.append("#\(index + 1)")
+        }
+        return pieces.joined(separator: " · ")
     }
 
     private var syncSettings: some View {
@@ -315,6 +350,28 @@ private struct ConverterView: View {
                     }
                     .font(.system(size: 12))
                     .monospacedDigit()
+                    if timeline.format == "FCPXML" {
+                        if item.audioOnly == true {
+                            Text("Audio only · Add a reference video if needed.")
+                                .font(.callout).foregroundStyle(ConsoleTheme.secondary)
+                        }
+                        DisclosureGroup("Audio Tracks") {
+                            ForEach(Array(timeline.tracks.enumerated()), id: \.offset) { _, track in
+                                HStack(spacing: 12) {
+                                    Text(verbatim: track.name).textSelection(.enabled)
+                                    Spacer()
+                                    switch track.channels {
+                                    case 1: Text("Mono")
+                                    case 2: Text("Stereo")
+                                    case let count?: Text("\(count) channels")
+                                    case nil: Text("Unavailable")
+                                    }
+                                    Text("\(track.clips.count) clips").monospacedDigit()
+                                }
+                                .font(.callout).padding(.vertical, 2)
+                            }
+                        }
+                    }
                     mediaProblems(timeline.unresolved)
                     warnings(timeline.warnings)
                 } else {
@@ -327,6 +384,7 @@ private struct ConverterView: View {
                 if let error = item.error ?? item.referenceVideoError {
                     Text(verbatim: error).foregroundStyle(ConsoleTheme.error).textSelection(.enabled)
                 }
+                conversionIssues(item.issues ?? [])
             }
         }
     }
@@ -355,6 +413,9 @@ private struct ConverterView: View {
             } else if let message = model.message ?? model.setupIssue {
                 Text(verbatim: language.text(message))
                     .font(.system(size: 12)).foregroundStyle(ConsoleTheme.secondary).lineLimit(2)
+            }
+            if model.dryAudioReviewRequired && !model.busy {
+                Toggle("Export dry audio without the listed effects", isOn: $model.acceptDryAudio)
             }
             HStack(spacing: 14) {
                 Text("Destination")
@@ -410,14 +471,44 @@ private struct ConverterView: View {
                         Text(verbatim: error).foregroundStyle(ConsoleTheme.error).textSelection(.enabled)
                     }
                     mediaProblems(item.unresolved ?? [])
+                    conversionIssues(item.issues ?? [])
                     warnings(item.warnings ?? [])
                     if let exports = item.exports {
-                        if let stem = exports["stems"] { exportRow("Video + WAV Stems", result: stem) }
+                        if let stem = exports["stems"] {
+                            exportRow(item.audioOnly == true ? "WAV Stems" : "Video + WAV Stems", result: stem)
+                        }
                         if let als = exports["als"] { exportRow("Ableton Live Project", result: als) }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+        }
+    }
+
+    @ViewBuilder private func conversionIssues(_ issues: [FCPXMLIssue]) -> some View {
+        if !issues.isEmpty {
+            VStack(alignment: .leading, spacing: 5) {
+                ForEach(Array(issues.enumerated()), id: \.offset) { _, issue in
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack {
+                            Text(issue.severity == "blocking" ? "Conversion Blocked" : "Audio Effects Omitted")
+                                .fontWeight(.medium)
+                            if let clip = issue.clip { Text(verbatim: clip) }
+                            if let timecode = issue.timecode {
+                                Text(verbatim: timecode).monospacedDigit()
+                            } else if let position = issue.position {
+                                Text(verbatim: durationLabel(position)).monospacedDigit()
+                            }
+                        }
+                        if let reason = issue.reason ?? issue.error {
+                            Text(verbatim: reason).foregroundStyle(ConsoleTheme.secondary)
+                        }
+                    }
+                    .textSelection(.enabled)
+                    .foregroundStyle(issue.severity == "blocking" ? ConsoleTheme.error : ConsoleTheme.warning)
+                }
+            }
+            .font(.callout)
         }
     }
 
@@ -480,7 +571,16 @@ private struct ConverterView: View {
         }
     }
 
-    private func chooseProjects() { model.addProjects(selectFiles(types: Self.projectTypes, multiple: true)) }
+    private func chooseProjects() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = true
+        panel.treatsFilePackagesAsDirectories = false
+        panel.allowedContentTypes = Self.projectTypes
+        panel.begin { response in
+            if response == .OK { model.addProjects(panel.urls) }
+        }
+    }
     private func chooseVideo() { _ = model.setVideo(selectFiles(types: [.movie])) }
 
     private static func types(_ ext: String) -> [UTType] { UTType(filenameExtension: ext).map { [$0] } ?? [] }

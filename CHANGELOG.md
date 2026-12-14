@@ -2,6 +2,13 @@
 
 简体中文 · [English](CHANGELOG.en.md) · [项目首页](README.md)
 
+## AO2Live 0.3.0 Beta · 2026-12-14
+
+- 支持导入 `.fcpxml` 和 `.fcpxmld`，分析音频分轨、选取时间线、重连原始素材，并保留能读取的角色、剪辑位置与源裁切。
+- 可同时导出齐头 WAV 和可编辑 ALS。每种导出分别选择保留原声道或拆分 L/R，可搭配单独的参考视频。
+- 支持 XML 能明确识别的多音频流。录音流选择不明、原始素材匹配冲突或音频位置无法还原时会说明原因并拦截转换。
+- Resolve 实导 FCPXML 1.8、1.9 和 1.10 已通过转换及搬移后的素材校验。Final Cut Pro 原生导出及新生成 ALS 的 Live 播放与编辑还需实测。 [FCPXML 验收](docs/fcpxml-qualification.md)
+
 ## AO2Live 0.2.0 Beta · 2026-12-13
 
 - 项目与 macOS 应用采用 AO2Live 名称，增加应用图标。命令行入口为 `sessionconvert`。

@@ -2,6 +2,12 @@
 
 简体中文 · [English](COMPATIBILITY.en.md) · [项目首页](README.md)
 
+## FCPXML · 0.3.0 Beta
+
+已验证 DaVinci Resolve Studio 21.2.1.7 实际导出的 1.8、1.9 文件和 1.10 文件包。Final Cut Pro 原生样本仍待验证。 [支持范围与验收结果](docs/fcpxml-qualification.md)
+
+## AAF 与 OMF 2
+
 调研日期为 2026-12-12。本机为 Apple Silicon ARM64、macOS 15.7.7。Live 12.4.16 已验收测试工程独立打开、播放、搬移及浮动视频窗口跳转。实际移动和裁切剪辑及任务书目标版本 12.4.6 仍待复验。
 
 ## OmaAudio 源码和移植边界

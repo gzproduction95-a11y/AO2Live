@@ -2,9 +2,9 @@
 
 [简体中文](DEVELOPMENT_STATUS.md) · English · [Project home](README.en.md)
 
-As of 2026-12-13, the ARM64 local test build has a CLI and a native interface with reproducible sample outputs for both export modes. Release preparation and application compatibility are being verified in stages.
+**0.3.0 Beta** adds FCPXML import. Timeline positions, channels, both export modes, and media relocation were verified using actual Resolve exports. Native Final Cut Pro exports and playback and editing in Live are pending for FCPXML. The macOS ZIP is locally signed. [GitHub Releases](https://github.com/gzproduction95-a11y/AO2Live/releases/tag/v0.3.0-beta) · [FCPXML qualification](docs/fcpxml-qualification.en.md)
 
-The 0.2.0 Beta macOS ZIP and its companion source materials are on [GitHub Releases](https://github.com/gzproduction95-a11y/AO2Live/releases/tag/v0.2.0-beta). This beta is locally signed. Apple notarization and first-launch testing on another Mac are pending.
+The table below records AAF and OMF verification through 0.2.0 Beta. Apple notarization and first-launch testing on another Mac are pending.
 
 | Stage | Current evidence | Pending |
 | --- | --- | --- |

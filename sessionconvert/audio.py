@@ -9,7 +9,7 @@ import struct
 import subprocess
 from tempfile import TemporaryFile
 
-from .media import ConversionError, duration, ffmpeg, probe, safe_name
+from .media import ConversionError, audio_stream, duration, ffmpeg, probe, safe_name
 from .timeline import Time, ZERO, automation_points, ticks
 
 CODECS = {"16": "pcm_s16le", "24": "pcm_s24le", "float32": "pcm_f32le"}
@@ -19,22 +19,26 @@ ANY_CHANNEL_LAYOUT = object()
 
 
 class DecodedSources:
-    """Resample each file once, then seek in an interleaved float scratch file."""
+    """Resample each selected stream once and store its interleaved float samples."""
 
     def __init__(self, scratch, rate):
         self.scratch = scratch
         self.rate = rate
         self.files = {}
+        self.probes = {}
 
-    def get(self, path):
-        if path not in self.files:
-            stream = next(s for s in probe(path)["streams"] if s["codec_type"] == "audio")
+    def get(self, path, ordinal=0):
+        key = path, ordinal
+        if key not in self.files:
+            stream = audio_stream(probe(path, cache=self.probes), ordinal)
+            if stream is None or not stream.get("channels"):
+                raise ConversionError(f"Audio stream {ordinal + 1} is absent or unreadable: {path.name}.")
             channels = int(stream["channels"])
             target = self.scratch / f"audio-{len(self.files)}.f32"
-            ffmpeg("-protocol_whitelist", "file", "-i", path, "-map", "0:a:0",
+            ffmpeg("-protocol_whitelist", "file", "-i", path, "-map", f"0:a:{ordinal}",
                    "-ar", self.rate, "-c:a", "pcm_f32le", "-f", "f32le", target)
-            self.files[path] = (target, channels, target.stat().st_size // (channels * 4))
-        return self.files[path]
+            self.files[key] = (target, channels, target.stat().st_size // (channels * 4))
+        return self.files[key]
 
 
 class AudioFileHandles:
@@ -63,7 +67,7 @@ def prepare_source(source, timeline, decoded):
     parts = [timeline.sources[item] for item in source.channel_sources] or [source]
     if any(not part.path or not part.channels for part in parts):
         raise ConversionError(f"Unresolved audio: {source.name}")
-    return [(decoded.get(part.path), part.channel) for part in parts]
+    return [(decoded.get(part.path, part.audio_stream), part.channel) for part in parts]
 
 
 def gain_values(points, start, length):

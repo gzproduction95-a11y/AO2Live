@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 
 from . import __version__
 from .audio import ANY_CHANNEL_LAYOUT, CODECS, check_wav, render_stems
-from .importer import check_intervals, load_timeline
+from .importer import FCPXML_SUFFIXES, check_intervals, load_timeline
 from .media import ConversionError, name_key, safe_name
 from .timeline import Time, Timecode, json_value
 from .video import H264_ENCODERS, check_video, picture, render_picture, select_picture
@@ -27,7 +27,7 @@ class Parser(argparse.ArgumentParser):
 
 
 def parser():
-    root = Parser(prog="sessionconvert", description="Offline AAF and OMF session conversion")
+    root = Parser(prog="sessionconvert", description="Offline AAF, OMF and FCPXML session conversion")
     root.add_argument("--version", action="version", version=__version__)
     root.add_argument("--job", metavar="FILE", help="Read a conversion job from JSON")
     commands = root.add_subparsers(dest="command", required=True)
@@ -39,6 +39,8 @@ def parser():
         sub.add_argument("--media-root", action="append", type=Path, default=[])
         sub.add_argument("--relink-map", type=Path, help="JSON object mapping reported locators to exact local files")
         sub.add_argument("--no-recursive", action="store_true")
+        sub.add_argument("--fcpx-project", action="append", default=[], metavar="[INPUT=]ID",
+                         help="Select a project ID returned by inspect. For batches, prefix the ID with INPUT=.")
         if name == "inspect":
             sub.add_argument("--video", type=Path, help="Also read metadata from one optional reference movie")
     convert = commands.choices["convert"]
@@ -67,6 +69,8 @@ def parser():
     convert.add_argument("--origin-timecode", help="SMPTE label for the output time origin")
     convert.add_argument("--tempo", type=Time, default=Time(120))
     convert.add_argument("--als-template", type=Path)
+    convert.add_argument("--accept-dry-audio", action="store_true",
+                         help="Export FCPXML audio with the unsupported audio effects listed by inspect omitted")
     check = commands.add_parser("verify")
     check.add_argument("paths", nargs="+", type=Path)
     check.add_argument("--json", action="store_true")
@@ -84,9 +88,11 @@ def read_overrides(path):
 
 
 def origin_for(timeline, shots, args):
-    earliest_audio = min(clip.start for track in timeline.tracks for clip in track.clips)
+    earliest_audio = min((clip.start for track in timeline.tracks for clip in track.clips), default=None)
     earliest_video = min((shot.start for shot in shots), default=None)
     candidates = [value for value in (earliest_audio, earliest_video) if value is not None]
+    if not candidates:
+        raise ConversionError("The selected project has no enabled audio clips to convert.")
     if args.origin_timecode:
         if not timeline.timecode or args.origin != "project":
             raise ConversionError("A custom origin needs known project timecode and no other origin selection.")
@@ -249,7 +255,6 @@ def batch_output_name(timeline, project, used_names):
 
 def convert_one(project, timeline, args, scratch, *, output_name=None, export_results=None):
     roots = args.output.resolve()
-    roots.mkdir(parents=True, exist_ok=True)
     if output_name is None:
         output_name = safe_name(timeline.name)
     modes = args.export.split(",")
@@ -279,6 +284,7 @@ def convert_one(project, timeline, args, scratch, *, output_name=None, export_re
         video_source = None
     origin = origin_for(timeline, shots, args)
     end = max([timeline.end, *(shot.start + shot.length for shot in shots)])
+    roots.mkdir(parents=True, exist_ok=True)
     picture_cache = scratch / "reference-picture"
     picture_result = picture_error = None
 
@@ -315,6 +321,10 @@ def convert_one(project, timeline, args, scratch, *, output_name=None, export_re
             results[mode] = {"status": "Failed", "error": f"Output already exists: {destination}"}
             continue
         warnings = list(timeline.warnings)
+        approved_dry_audio = args.accept_dry_audio and any(
+            issue["severity"] == "dry_audio" for issue in timeline.issues)
+        if approved_dry_audio:
+            warnings.append("The approved dry-audio export leaves out the effects listed in the conversion report.")
         if args.audio_only and (timeline.shots or source_picture_issues):
             warnings.append("Source picture was left out by --audio-only.")
         with TemporaryDirectory(prefix=".sessionconvert-", dir=roots) as stage:
@@ -335,6 +345,23 @@ def convert_one(project, timeline, args, scratch, *, output_name=None, export_re
                 "video_start_from_origin": min((shot.start - origin for shot in shots), default=None),
                 "warnings": warnings,
             }
+            if timeline.format == "FCPXML":
+                report["issues"] = timeline.issues
+                report["dry_audio_accepted"] = approved_dry_audio
+                def audio_reference(source):
+                    if source.channel_sources:
+                        return {"source": source.name, "channels": [
+                            audio_reference(timeline.sources[member]) for member in source.channel_sources]}
+                    return {"source": source.name, "audio_stream": source.audio_stream, "channel": source.channel,
+                            "original": source.original}
+
+                report["audio_tracks"] = [
+                    {"name": track.name, "channels": track.channels, "clips": [
+                        {"name": clip.name, **audio_reference(timeline.sources[clip.source]),
+                         "position": clip.start, "offset": clip.offset, "duration": clip.length}
+                        for clip in track.clips]}
+                    for track in timeline.tracks
+                ]
             mixer_parameters = ("volume", "pan", "mute")
             unknown_mixer = {track.id: [field for field in mixer_parameters if getattr(track, field) is None]
                              for track in timeline.tracks}
@@ -385,6 +412,8 @@ def convert_one(project, timeline, args, scratch, *, output_name=None, export_re
                     try:
                         aligned = aligned_picture(mode)
                     except ConversionError as exc:
+                        if timeline.format == "FCPXML" and shot_source:
+                            raise
                         warnings.append(f"Could not collect the aligned reference picture: {exc}")
                     track_progress = partial(emit, "ableton", mode=mode)
                     track_progress(done=0, total=len(timeline.tracks))
@@ -412,7 +441,28 @@ def convert_one(project, timeline, args, scratch, *, output_name=None, export_re
                 results[mode] = {"status": "Failed", "error": str(exc)}
     states = {item["status"] for item in results.values()}
     status = states.pop() if len(states) == 1 else "Partial Success"
-    return {"status": status, "exports": results}
+    result = {"status": status, "exports": results}
+    if timeline.format == "FCPXML":
+        result["audio_only"] = not shots
+        result["issues"] = timeline.issues
+    return result
+
+
+def fcpxml_selections(inputs, values):
+    xml_paths = {path.resolve() for path in inputs if path.suffix.lower() in FCPXML_SUFFIXES}
+    selected = {}
+    for value in values:
+        path, marker, identifier = value.rpartition("=")
+        if not marker and len(xml_paths) == 1:
+            project = next(iter(xml_paths))
+        elif marker and Path(path).resolve() in xml_paths:
+            project = Path(path).resolve()
+        else:
+            raise ConversionError("--fcpx-project needs an unambiguous FCPXML input. Use INPUT=ID for batches.")
+        if not identifier or project in selected:
+            raise ConversionError("Provide one FCPXML project ID per input.")
+        selected[project] = identifier
+    return selected
 
 
 def run(args, results=None):
@@ -427,6 +477,7 @@ def run(args, results=None):
     if any(not root.is_dir() for root in roots):
         raise ConversionError("Every --media-root must be a local directory.")
     overrides = read_overrides(args.relink_map)
+    selections = fcpxml_selections(args.inputs, args.fcpx_project)
     used_names = set()
     active = None
     try:
@@ -438,22 +489,47 @@ def run(args, results=None):
             def execute():
                 with TemporaryDirectory(prefix="sessionconvert-") as folder:
                     scratch = Path(folder).resolve()
-                    timeline = load_timeline(project, scratch, roots, overrides, not args.no_recursive)
+                    fcpx = project.suffix.lower() in FCPXML_SUFFIXES
+                    selection = selections.get(project.resolve()) if fcpx else None
+                    if fcpx:
+                        from .fcpxml_import import list_fcpxml_projects
+
+                        choices = list_fcpxml_projects(project)
+                        if len(choices) > 1 and selection is None:
+                            return {"status": "Needs Project Selection" if args.command == "inspect" else "Failed",
+                                    "fcpx_projects": choices}
+                    timeline = load_timeline(project, scratch, roots, overrides, not args.no_recursive,
+                                             fcpx_project=selection)
+                    blocked = any(item["severity"] == "blocking" for item in timeline.issues)
+                    dry_audio = any(item["severity"] == "dry_audio" for item in timeline.issues)
+                    if fcpx and args.command == "convert" and (blocked or (dry_audio and not args.accept_dry_audio)):
+                        return {"status": "Failed", "issues": timeline.issues, "unresolved": timeline.unresolved,
+                                "requires_dry_audio": dry_audio and not blocked,
+                                "error": ("Unsupported edits prevent accurate audio conversion." if blocked else
+                                          "Review the listed audio effects before exporting dry audio.")}
+                    if not any(track.clips for track in timeline.tracks):
+                        if args.command != "inspect" or not blocked:
+                            raise ConversionError("The selected project has no enabled audio clips to convert.")
                     if args.command in ("convert", "validate") and not any(
-                            item["kind"] == "audio" for item in timeline.unresolved):
+                            item["kind"] == "audio" for item in timeline.unresolved) and not blocked:
                         check_intervals(timeline)
                     if args.command == "convert":
                         if not args.progress_json:
                             print(f"Converting {project.name}", file=sys.stderr)
                         name = batch_output_name(timeline, project, used_names)
                         return convert_one(project, timeline, args, scratch, output_name=name, export_results=exports)
-                    status = "Failed" if timeline.unresolved else "Partial Success" if timeline.warnings else "Success"
+                    status = ("Failed" if timeline.unresolved or blocked else
+                              "Partial Success" if timeline.warnings or dry_audio else "Success")
                     if args.command == "relink":
                         return {"status": status, "unresolved": timeline.unresolved,
                                 "links": {source.original: source.path for source in timeline.sources.values()
                                           if source.original and source.path and not source.embedded},
-                                "warnings": timeline.warnings}
+                                "warnings": timeline.warnings, "issues": timeline.issues}
                     result = {"status": status, "timeline": portable_timeline(timeline)}
+                    if fcpx:
+                        result["issues"] = timeline.issues
+                        result["requires_dry_audio"] = dry_audio and not blocked
+                        result["audio_only"] = not (args.command == "inspect" and args.video)
                     if args.command == "inspect" and args.video:
                         try:
                             source = picture(args.video)

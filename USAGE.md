@@ -10,13 +10,13 @@
 
 ## 第一次打开
 
-这个 macOS Beta 适用于 Apple Silicon Mac，系统需要 macOS 15 或更新版本。从 [GitHub Releases](https://github.com/gzproduction95-a11y/AO2Live/releases/tag/v0.2.0-beta) 下载 ZIP，解压后把 `AO2Live.app` 拖到「应用程序」。首次打开是英文，在 macOS 菜单栏点 **Language → 简体中文**，下次启动会记住。
+这个 macOS Beta 适用于 Apple Silicon Mac，系统需要 macOS 15 或更新版本。下载 ZIP，解压后把 `AO2Live.app` 拖到「应用程序」。首次打开是英文，在 macOS 菜单栏点 **Language → 简体中文**，下次启动会记住。 [GitHub Releases](https://github.com/gzproduction95-a11y/AO2Live/releases/tag/v0.3.0-beta)
 
 ![AO2Live 主界面，显示工程、参考视频、素材目录、WAV 分轨与 Live 工程选项](docs/assets/ao2live-main-window.jpg)
 
 ## 先拖工程，再看缺什么
 
-1. **把 `.aaf` 或 `.omf` 拖进「工程」（Project）。** 如果你能从源软件选择 AAF 或 OMF，可以先选 AAF。手头已有 OMF 就直接用它。
+1. **把工程拖进「工程」（Project）。** 支持 `.aaf`、`.omf`、`.fcpxml` 文件和 `.fcpxmld` 文件包。使用 FCPXML 时请保留原始素材。
 2. **点「分析工程」（Analyze）。** 看一眼轨道和素材。如果显示缺素材，就把原文件所在的文件夹加到「素材目录」，再分析一次。素材都找到了，这一栏留空就行。
 3. **按需加画面。** AAF 自带的画面能正常读取时，AO2Live 会直接用它。要用剪辑师另导的一条完整参考片，就把那条 `.mov` 或 `.mp4` 加到「参考视频」，按下面的说明对齐。
 4. **选输出目录，勾上「Live 工程」（Live Project），点「开始转换」（Convert）。** 只打算在 Live 里做声音，可以把默认勾上的「WAV 分轨」关掉。需要交付齐头 WAV 的话，就两个都勾上。
@@ -26,11 +26,21 @@
 
 | 你手上有什么 | 放到哪里 |
 | --- | --- |
-| `短片.aaf` 或 `短片.omf` | **工程（Project）** |
+| `短片.aaf`、`短片.omf`、`短片.fcpxml` 或 `短片.fcpxmld` | **工程（Project）** |
 | AAF 引用的原对白、录音或视频所在的文件夹，比如 `Audio Files` | **素材目录（Media Folder）**。音频和视频在不同地方，可以加多个文件夹。 |
 | 剪辑师导出的一条完整 `参考片.mov` | **参考视频（Reference）**。AO2Live 会用这条片对画面。 |
 
 举个例子，别人给了你 `短片.aaf`、`Audio Files` 和 `参考片.mov`，它们就分别进上面三栏。如果音频已经嵌在 AAF 里，「素材目录」可以空着。如果 AAF 里的画面也能直接读出来，「参考视频」也可以空着。
+
+## 用 FCPXML 交接声音
+
+从 0.3.0 Beta 开始，可以把 `.fcpxml` 文件或整个 `.fcpxmld` 文件包拖到「工程」。点击「分析工程」。如果 XML 里有多条时间线，先在「时间线」下拉框里选一条。展开「音频轨道」可看轨名、声道数和剪辑数量。原始素材移动过时，将素材所在的文件夹加到「素材目录」。
+
+- 有音频角色和子角色时，AO2Live 按角色组织音频。没有足够信息时，分析会显示按故事线推断的分组。Resolve 导出的角色或原轨名称可能缺失，可以在转换前查看结果。
+- 需要对画面时，加一条与剪辑一致的参考视频。没有参考视频时仅输出音频。两个导出选项可以分别保留立体声或拆成 `_L` 和 `_R`。
+- 遇到来源不明确的多录音流、音频变速或无法展开的嵌套剪辑时，分析会指出问题。可以请剪辑师导出独立录音或把受影响的片段渲染成普通音频，再导出 XML。只涉及无法重建的音频效果时，可以确认后导出干声。
+
+可用 Resolve 直接导出的 FCPXML 1.8、1.9 和 1.10 已实测。Final Cut Pro 导出的真实工程仍需单独验收。在运行转换器的 Mac 上无需安装 Final Cut Pro。 [FCPXML 验收记录](docs/fcpxml-qualification.md)
 
 ## AAF 里已经有视频，还要另外拖吗？
 

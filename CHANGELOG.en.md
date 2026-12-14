@@ -2,6 +2,13 @@
 
 [简体中文](CHANGELOG.md) · English · [Project home](README.en.md)
 
+## AO2Live 0.3.0 Beta · 2026-12-14
+
+- Import `.fcpxml` files and `.fcpxmld` bundles, inspect audio tracks, choose a timeline, and relink original media. The importer preserves supported roles, clip placements, and source trims.
+- Export aligned WAV stems and editable ALS files together. Each output has an independent original-channel or L/R split setting. A separate reference movie is optional.
+- Use multiple audio streams when the XML identifies the recordings. Ambiguous streams, conflicting relinks, and edits with unresolved audio timing are reported before conversion.
+- Native Resolve exports in FCPXML 1.8, 1.9, and 1.10 passed conversion and media verification after relocation. Native Final Cut Pro exports and playback and editing of FCPXML-generated Sets in Live still need verification. [FCPXML qualification](docs/fcpxml-qualification.en.md)
+
 ## AO2Live 0.2.0 Beta · 2026-12-13
 
 - Adopted the AO2Live name and app icon for the project and macOS application. The CLI command is `sessionconvert`.

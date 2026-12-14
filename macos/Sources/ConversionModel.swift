@@ -12,7 +12,12 @@ struct MediaIssue: Decodable {
 }
 
 struct TimelineSummary: Decodable {
-    struct Track: Decodable { let name: String }
+    struct Track: Decodable {
+        struct Clip: Decodable {}
+        let name: String
+        let channels: Int?
+        let clips: [Clip]
+    }
     struct Source: Decodable { let name: String }
 
     let name: String
@@ -39,6 +44,23 @@ struct ExportSummary: Decodable {
     let warnings: [String]?
 }
 
+struct FCPXMLProject: Decodable, Identifiable {
+    let id: String
+    let name: String
+    let event: String?
+    let duration: String?
+}
+
+struct FCPXMLIssue: Decodable {
+    let severity: String
+    let status: String
+    let clip: String?
+    let position: String?
+    let timecode: String?
+    let reason: String?
+    let error: String?
+}
+
 struct ProjectResult: Decodable {
     let input: String?
     let status: String
@@ -49,6 +71,10 @@ struct ProjectResult: Decodable {
     let unresolved: [MediaIssue]?
     let warnings: [String]?
     let exports: [String: ExportSummary]?
+    let fcpxProjects: [FCPXMLProject]?
+    let issues: [FCPXMLIssue]?
+    let requiresDryAudio: Bool?
+    let audioOnly: Bool?
 }
 
 private struct CancelledJob: Decodable {
@@ -111,6 +137,7 @@ func displayStatus(_ status: String, language: InterfaceLanguage) -> String {
     case "Partial Success": language.text("Partial Success")
     case "Failed": language.text("Failed")
     case "Cancelled": language.text("Cancelled")
+    case "Needs Project Selection": language.text("Choose a Timeline")
     default: status
     }
 }
@@ -122,10 +149,18 @@ func displayStatus(_ status: String, language: InterfaceLanguage) -> String {
     private var task: Task<Void, Never>?
     private var runID: UUID?
 
-    var projects: [URL] = [] { didSet { analysis = [] } }
-    var video: URL? { didSet { analysis = [] } }
-    var roots: [URL] = [] { didSet { analysis = [] } }
-    var relinkMap: URL? { didSet { analysis = [] } }
+    static let projectExtensions = ["aaf", "omf", "fcpxml", "fcpxmld"]
+    var projects: [URL] = [] {
+        didSet {
+            let paths = Set(projects.map(\.path))
+            fcpxChoices = fcpxChoices.filter { paths.contains($0.key) }
+            fcpxSelection = fcpxSelection.filter { paths.contains($0.key) }
+            invalidateAnalysis()
+        }
+    }
+    var video: URL? { didSet { invalidateAnalysis() } }
+    var roots: [URL] = [] { didSet { invalidateAnalysis() } }
+    var relinkMap: URL? { didSet { invalidateAnalysis() } }
     var output: URL?
     var alsTemplate: URL?
 
@@ -145,6 +180,10 @@ func displayStatus(_ status: String, language: InterfaceLanguage) -> String {
     var stemsChannels = StereoChannels.preserve
     var abletonChannels = StereoChannels.preserve
     var tempo = "120"
+    private(set) var fcpxChoices: [String: [FCPXMLProject]] = [:]
+    private(set) var fcpxSelection: [String: String] = [:]
+    private(set) var dryAudioReviewRequired = false
+    var acceptDryAudio = false
 
     private(set) var analysis: [ProjectResult] = []
     private(set) var conversion: [ProjectResult] = []
@@ -162,7 +201,9 @@ func displayStatus(_ status: String, language: InterfaceLanguage) -> String {
     var busy: Bool { operation != nil }
 
     var setupIssue: String.LocalizationValue? {
-        if projects.isEmpty { return "Add an AAF or OMF project." }
+        if projects.isEmpty { return "Add an AAF, OMF or FCPXML project." }
+        if fcpxChoices.keys.contains(where: { fcpxSelection[$0] == nil }) { return "Choose a Timeline" }
+        if dryAudioReviewRequired && !acceptDryAudio { return "Review the unsupported effects before converting." }
         if video != nil && projects.count > 1 && !audioOnly {
             return "One reference video requires a single project."
         }
@@ -184,17 +225,27 @@ func displayStatus(_ status: String, language: InterfaceLanguage) -> String {
     }
 
     @discardableResult func addProjects(_ locations: [URL]) -> Bool {
-        let files = locations.filter { $0.isFileURL && ["aaf", "omf"].contains($0.pathExtension.lowercased()) }
-        for file in files.map(\.standardizedFileURL) where !projects.contains(file) {
-            projects.append(file)
+        let files = locations.filter { url in
+            guard url.isFileURL,
+                  Self.projectExtensions.contains(url.pathExtension.lowercased()),
+                  let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey]) else {
+                return false
+            }
+            return url.pathExtension.lowercased() == "fcpxmld"
+                ? values.isDirectory == true : values.isRegularFile == true
         }
+        var newProjects = projects
+        for file in files.map(\.standardizedFileURL) where !newProjects.contains(file) {
+            newProjects.append(file)
+        }
+        if newProjects != projects { projects = newProjects }
         return !files.isEmpty
     }
 
     func setVideo(_ locations: [URL]) -> Bool {
         guard locations.count == 1, let file = locations.first, file.isFileURL,
               let type = try? file.resourceValues(forKeys: [.isRegularFileKey]), type.isRegularFile == true,
-              !["aaf", "omf"].contains(file.pathExtension.lowercased()) else { return false }
+              !Self.projectExtensions.contains(file.pathExtension.lowercased()) else { return false }
         video = file.standardizedFileURL
         audioOnly = false
         return true
@@ -220,12 +271,26 @@ func displayStatus(_ status: String, language: InterfaceLanguage) -> String {
         start(.inspect, arguments: commonArguments + picture, inputs: projects)
     }
 
+    func selectTimeline(_ id: String, for project: URL) {
+        guard fcpxChoices[project.path]?.contains(where: { $0.id == id }) == true else { return }
+        fcpxSelection[project.path] = id
+        invalidateAnalysis()
+        analyze()
+    }
+
+    private func invalidateAnalysis() {
+        analysis = []
+        dryAudioReviewRequired = false
+        acceptDryAudio = false
+    }
+
     func convert() {
         guard setupIssue == nil, let output else { return }
         conversion = []
         verification = [:]
         let modes = [stems ? "stems" : nil, ableton ? "als" : nil].compactMap { $0 }
         var arguments = commonArguments + ["--output", output.path, "--export", modes.joined(separator: ",")]
+        if acceptDryAudio { arguments.append("--accept-dry-audio") }
         if audioOnly { arguments.append("--audio-only") }
         if stems {
             arguments += ["--sample-rate", sampleRate, "--bit-depth", bitDepth,
@@ -270,6 +335,9 @@ func displayStatus(_ status: String, language: InterfaceLanguage) -> String {
     private var commonArguments: [String] {
         var arguments = roots.flatMap { ["--media-root", $0.path] }
         if let relinkMap { arguments += ["--relink-map", relinkMap.path] }
+        for project in projects {
+            if let id = fcpxSelection[project.path] { arguments += ["--fcpx-project", "\(project.path)=\(id)"] }
+        }
         return arguments
     }
 
@@ -323,6 +391,16 @@ func displayStatus(_ status: String, language: InterfaceLanguage) -> String {
                     self.diagnostics = [self.diagnostics, raw].filter { !$0.isEmpty }.joined(separator: "\n")
                     self.message = "The conversion engine returned an unreadable response."
                     return
+                }
+                if kind == .inspect || kind == .convert {
+                    for item in decoded {
+                        if let input = item.input, let choices = item.fcpxProjects {
+                            self.fcpxChoices[input] = choices
+                            self.fcpxSelection.removeValue(forKey: input)
+                        }
+                    }
+                    self.dryAudioReviewRequired = decoded.contains { $0.requiresDryAudio == true }
+                    if self.dryAudioReviewRequired || kind == .inspect { self.acceptDryAudio = false }
                 }
                 switch kind {
                 case .inspect: self.analysis = decoded

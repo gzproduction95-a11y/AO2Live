@@ -129,6 +129,7 @@ class Source:
     duration: Optional[Time] = None
     channel_layout: Optional[str] = None
     timecode: Optional[Timecode] = None
+    audio_stream: int = 0  # Zero-based index among the file's audio streams.
 
 
 @dataclass(frozen=True)
@@ -144,6 +145,7 @@ class Clip:
     fade_in_offset: Time
     fade_out_offset: Time
     envelope: tuple = ()
+    name: Optional[str] = None
 
     @property
     def end(self):
@@ -189,6 +191,7 @@ class Timeline:
     shots: tuple
     warnings: tuple
     unresolved: tuple
+    issues: tuple = ()
 
 
 def json_value(value):

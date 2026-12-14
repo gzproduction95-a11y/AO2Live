@@ -2,9 +2,9 @@
 
 简体中文 · [English](DEVELOPMENT_STATUS.en.md) · [项目首页](README.md)
 
-截至 2026-12-13，ARM64 本地测试版具备 CLI 和原生界面，两种导出已有可复验的样例。发布准备和实机兼容性仍在分阶段验收。
+**0.3.0 Beta** 新增 FCPXML 导入。Resolve 实导工程的时间线、声道、两种输出和素材搬移已验证。Final Cut Pro 原生导出和 FCPXML 工程在 Live 中的播放与编辑仍待实测。macOS 安装包使用本地签名。 [GitHub Releases](https://github.com/gzproduction95-a11y/AO2Live/releases/tag/v0.3.0-beta) · [FCPXML 验收](docs/fcpxml-qualification.md)
 
-0.2.0 Beta 的 macOS 安装包和配套源码在 [GitHub Releases](https://github.com/gzproduction95-a11y/AO2Live/releases/tag/v0.2.0-beta)。此次发布使用本地签名，Apple 公证及另一台 Mac 的首次启动验收仍待完成。
+下表记录截至 0.2.0 Beta 的 AAF／OMF 验证。Apple 公证及另一台 Mac 的首次启动验收仍待完成。
 
 | 阶段 | 当前证据 | 尚待完成 |
 | --- | --- | --- |

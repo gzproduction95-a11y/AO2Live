@@ -4,7 +4,7 @@
 
 <img src="docs/assets/ao2live-icon.png" alt="AO2Live app icon" width="88">
 
-**Convert AAF and OMF into editable Ableton Live Sets.**
+**Convert AAF, OMF, and FCPXML into editable Ableton Live Sets.**
 
 AO2Live brings an edit timeline or an audio session into Live for scoring, sound design, or mixing. It rebuilds the audio tracks and individual clips in Arrangement View, preserving their placement and source trims. Open the generated `.als` to move, trim, and edit each clip.
 
@@ -21,11 +21,11 @@ New here? Start with the [plain-language user guide](USAGE.en.md) · [中文使�
 
 ## Quick start on macOS
 
-The current release is **0.2.0 Beta**. The app targets Apple Silicon and requires macOS 15 or later. It was tested on macOS 15.7.7. Download the macOS ZIP from [GitHub Releases](https://github.com/gzproduction95-a11y/AO2Live/releases/tag/v0.2.0-beta), unzip it, and drag `AO2Live.app` into Applications. This beta is locally signed and has yet to be notarized by Apple. [Build instructions](#build-a-local-arm64-cli-package) · [Development status](DEVELOPMENT_STATUS.en.md)
+The current version is **0.3.0 Beta** for Apple Silicon and macOS 15 or later. Download the macOS ZIP, unzip it, and drag `AO2Live.app` into Applications. This beta is locally signed and has yet to be notarized by Apple. [GitHub Releases](https://github.com/gzproduction95-a11y/AO2Live/releases/tag/v0.3.0-beta) · [Build instructions](#build-a-local-arm64-cli-package) · [Development status](DEVELOPMENT_STATUS.en.md)
 
 The app opens in English by default. Use **Language → 简体中文** in the macOS menu bar to switch to Simplified Chinese. The app remembers your choice. AO2Live can generate an `.als` on a Mac without Live installed. Use Ableton Live to open, play, and edit the Set.
 
-1. Add or drop in your `.aaf` or `.omf`. If it points to separate media files, drop one or more folders into **Media Folder**. Release when the dashed outline appears. Click **Analyze** to inspect the tracks, duration, starting timecode, and missing media.
+1. Add or drop in your `.aaf`, `.omf`, `.fcpxml`, or `.fcpxmld` bundle. Add any folders holding separate originals to **Media Folder**. Click **Analyze** to inspect tracks, duration, starting timecode, and missing media. Choose a timeline if the FCPXML document contains several.
 2. If you need a separate reference movie, add it for one project and choose timecode or a frame offset. Enter `0` only when its first frame lines up with the project start. For projects that cross midnight, auto-sync works when the project and movie overlap on a single date. If the app reports ambiguous dates, use **Frame Offset**.
 3. Choose an output folder, check **Live Project**, and select **WAV Stems** if you also want WAVs. Both exports are on by default. Click **Convert**. **Audio Only** and **Live Template** are under **Advanced**.
 4. Open `ProjectName_Ableton/ProjectName.als` and check the clips, media, and picture sync in Live. Copy the entire `ProjectName_Ableton` folder when moving or handing off the project.
@@ -38,8 +38,9 @@ Reference movies are silent by default. To keep the movie’s original audio, en
 
 Recent reports record content checksums for stems, reference movies, and collected Live media. After moving a project, use **Verify Output** on the whole folder to check the media for completeness and matching content. Verifying an individual `.als` checks its structure and relative media paths. Older reports still support checks of structure and file properties.
 
-- **Live Sets.** Test projects were opened and played in Live 12.4.16, including relocated copies. Media links, clip editing, and sync were checked. If a report says `Partial Success`, read its details. It may be asking you to confirm playback in Live for the particular Set. [Live test results](TEST_REPORT.en.md#opening-and-moving-a-live-set)
+- **Live Sets.** AAF and OMF test projects were opened and played in Live 12.4.16, including relocated copies. FCPXML-generated Sets have passed clip position and media checks. Playback and editing in Live are pending for those Sets. [Live test results](TEST_REPORT.en.md#opening-and-moving-a-live-set)
 - **AAF and OMF 2.** Tested workflows cover embedded and linked audio. AAF samples include native DaVinci Resolve exports. OMF 2 samples include Audition, Pro Tools, Logic Pro, and Wabcut. WAV and AIFC can be read from separate OMF media files. When multiple mono tracks share one interleaved media file, channel selection follows the source channel numbers. [Compatibility and samples](COMPATIBILITY.en.md)
+- **FCPXML.** Tested with DaVinci Resolve exports in versions 1.8, 1.9, and 1.10. AO2Live reads recognizable audio roles, clip positions, and source trims. Add a reference movie when you need picture. Native Final Cut Pro exports still need separate verification. [FCPXML qualification](docs/fcpxml-qualification.en.md)
 - **Picture.** AO2Live reads embedded progressive DNxHD/DNxHR in AAF, embedded progressive JPEG and standard-range uncompressed 8-bit 4:2:2 CDCI in OMF 2, and external video linked by OMF 2 picture tracks. Use a rendered reference movie from the editor for interlaced containers, speed changes, or complex composites. [Picture tests](TEST_REPORT.en.md#embedded-and-linked-picture)
 
 ## Command line
@@ -53,6 +54,8 @@ python3 -m venv .venv
 ```
 
 If you already have a virtual environment with pyaaf2, you can use `.venv/bin/python -m sessionconvert` from the project directory.
+
+Use `inspect edit.fcpxmld` to read FCPXML timelines and media. If a bundle contains several timelines, choose one of the reported IDs with `--fcpx-project project-2`. To export both WAV and Live, run `convert edit.fcpxmld --export stems,als --output ./Converted`.
 
 This example builds a Live Set with a reference movie whose first frame matches the start of the project.
 

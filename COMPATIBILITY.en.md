@@ -2,6 +2,12 @@
 
 [简体中文](COMPATIBILITY.md) · English · [Project home](README.en.md)
 
+## FCPXML · 0.3.0 Beta
+
+Tested actual FCPXML 1.8 and 1.9 files and 1.10 bundles from DaVinci Resolve Studio 21.2.1.7. Native Final Cut Pro samples still need verification. [Supported workflows and test results](docs/fcpxml-qualification.en.md)
+
+## AAF and OMF 2
+
 Research date: 2026-12-12. Test machine: Apple Silicon ARM64, macOS 15.7.7. Live 12.4.16 passed standalone opening, playback, relocation, and seeking in the floating video window. At this stage, hands-on clip moving and trimming and the target version 12.4.6 were still pending. See the [current development status](DEVELOPMENT_STATUS.en.md) for later results.
 
 ## OmaAudio source and porting boundaries

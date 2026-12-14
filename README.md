@@ -4,7 +4,7 @@
 
 <img src="docs/assets/ao2live-icon.png" alt="AO2Live 应用图标" width="88">
 
-**将 AAF / OMF 转为可编辑的 Ableton Live 工程。**
+**将 AAF、OMF 和 FCPXML 转为可编辑的 Ableton Live 工程。**
 
 AO2Live 适合把剪辑时间线或音频工程交接到 Live，继续做配乐、声音设计或混音。它在 Live 的编排视图中重建音轨和独立音频剪辑，保留剪辑的时间位置与原素材裁切。你可以打开生成的 `.als`，逐段移动、裁剪和编辑。
 
@@ -21,11 +21,11 @@ AO2Live 适合把剪辑时间线或音频工程交接到 Live，继续做配乐�
 
 ## macOS 快速开始
 
-当前为 **0.2.0 Beta**。原生应用面向 Apple Silicon Mac，要求 macOS 15 或更新版本，已在 macOS 15.7.7 上验证。从 [GitHub Releases](https://github.com/gzproduction95-a11y/AO2Live/releases/tag/v0.2.0-beta) 下载 macOS 安装 ZIP，解压后把 `AO2Live.app` 拖到「应用程序」。此 Beta 使用本地签名，尚未通过 Apple 公证。 [构建说明](#构建本地-arm64-命令行包) · [开发状态](DEVELOPMENT_STATUS.md)
+当前为 **0.3.0 Beta**，适用于 Apple Silicon Mac 和 macOS 15 或更新版本。下载 macOS 安装 ZIP，解压后把 `AO2Live.app` 拖到「应用程序」。此 Beta 使用本地签名，尚未通过 Apple 公证。 [GitHub Releases](https://github.com/gzproduction95-a11y/AO2Live/releases/tag/v0.3.0-beta) · [构建说明](#构建本地-arm64-命令行包) · [开发状态](DEVELOPMENT_STATUS.md)
 
 首次打开时界面为英文，可在 macOS 菜单栏的「Language／语言」切换到简体中文。应用会记住上一次选择。生成 `.als` 可以在未安装 Live 的 Mac 上完成。打开、播放和编辑工程需要 Ableton Live。
 
-1. 添加或拖入 `.aaf` 或 `.omf` 文件。如果源工程引用了独立的音频文件，可以从 Finder 把一个或多个文件夹拖到「素材目录」栏。黑色虚线框出现后松手即可添加。点击「分析工程」检查音轨、时长、起始时间码和缺失素材。
+1. 添加或拖入 `.aaf`、`.omf`、`.fcpxml` 文件或 `.fcpxmld` 文件包。把独立原始素材所在的文件夹拖到「素材目录」。点击「分析工程」检查音轨、时长、起始时间码和缺失素材。FCPXML 含多条时间线时，先选择要转换的一条。
 2. 如需对画面工作，为单份工程添加参考视频，并选择时间码或帧偏移同步。只有确认参考视频第一帧就是工程起点时，才将帧偏移设为 `0`。跨午夜时，工程与参考片只在一个日期重叠即可自动对齐。如提示日期不明确，改用「帧偏移」。
 3. 选择输出目录，勾选「Live 工程」，按需选择「WAV 分轨」，然后点击「开始转换」。两种导出默认同时开启。「仅导出音频」和「Live 工程模板」在「高级设置」。
 4. 在输出目录里打开 `工程名_Ableton/工程名.als`，在 Live 中检查剪辑、缺失素材和音画同步。搬移或交付时，请复制整个 `工程名_Ableton` 文件夹。
@@ -38,8 +38,9 @@ AO2Live 适合把剪辑时间线或音频工程交接到 Live，继续做配乐�
 
 新版转换报告会记录分轨、参考视频以及 Ableton 工程收集素材的内容校验值。工程搬移后，可选择整个输出文件夹做「校验输出」，检查素材是否完整且内容一致。直接校验单个 ALS 会检查工程结构和相对媒体路径。旧报告仍可做结构和文件属性校验。
 
-- **Live 工程。** 已在 Live 12.4.16 打开和播放测试工程，验证了工程搬移后的素材链接、剪辑编辑及音画对齐。输出报告中的「部分成功」（`Partial Success`）可能提示该工程还需在 Live 中播放核验，请查看报告中的具体原因。 [Live 验收记录](TEST_REPORT.md#live-独立打开及搬移验收)
+- **Live 工程。** 已在 Live 12.4.16 打开和播放 AAF／OMF 测试工程，验证了搬移、剪辑编辑及音画对齐。FCPXML 生成的 ALS 已校验剪辑位置和收集素材，Live 内播放与编辑仍待实测。 [Live 验收记录](TEST_REPORT.md#live-独立打开及搬移验收)
 - **AAF 和 OMF 2。** 支持已验证的内嵌与外链音频。AAF 样本覆盖 DaVinci Resolve 的原生导出，OMF 2 样本覆盖 Audition、Pro Tools、Logic Pro 和 Wabcut。独立 OMF 素材文件中的 WAV 和 AIFC 可读取。多个单声道轨共用一份交错音频时，按源文件声道编号读取。 [兼容性与实测样本](COMPATIBILITY.md)
+- **FCPXML。** DaVinci Resolve 实导的 1.8、1.9 和 1.10 已验证。导入会保留可识别的音频角色、剪辑位置和裁切。需要画面时可另加参考片。Final Cut Pro 原生导出仍待独立验证。 [FCPXML 验收](docs/fcpxml-qualification.md)
 - **参考画面。** 可读取 AAF 内嵌的逐行 DNxHD/DNxHR、OMF 2 内嵌的逐行 JPEG 和符合标准视频电平的 8 位未压缩 4:2:2 CDCI，以及 OMF 2 画面轨关联的独立视频。遇到隔行封装、变速或复杂合成时，可指定剪辑软件渲染的参考片。 [画面测试](TEST_REPORT.md#内嵌与外链画面回归)
 
 ## 命令行
@@ -53,6 +54,8 @@ python3 -m venv .venv
 ```
 
 已有 venv 和 pyaaf2 时，可以从项目目录用 `.venv/bin/python -m sessionconvert` 代替安装命令。
+
+用 `inspect edit.fcpxmld` 查看 FCPXML 时间线和素材。文件包包含多条时间线时，按分析给出的 ID 用 `--fcpx-project project-2` 选择。WAV 和 Live 同时导出可用 `convert edit.fcpxmld --export stems,als --output ./Converted`。
 
 生成 Live 工程并同步参考视频。示例假定参考片首帧与工程起点对齐。
 
